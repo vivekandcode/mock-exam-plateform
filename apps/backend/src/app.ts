@@ -1,9 +1,38 @@
 import express, { type Application } from 'express';
-import cors from 'cors';
+import cors, { type CorsOptions } from 'cors';
 import helmet from 'helmet';
 import { env } from './config/env.js';
 import { apiRouter } from './routes/index.js';
 import { errorHandler } from './middlewares/errorHandler.js';
+
+function normalizeOrigin(origin: string): string {
+  return origin.trim().replace(/\/+$/, '');
+}
+
+const allowedOrigins = env.FRONTEND_ORIGIN.split(',')
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
+const corsOptions: CorsOptions = {
+  origin: (origin, callback) => {
+    // Allow non-browser requests (no Origin header)
+    if (!origin) {
+      callback(null, true);
+      return;
+    }
+
+    const normalized = normalizeOrigin(origin);
+    if (allowedOrigins.includes('*') || allowedOrigins.includes(normalized)) {
+      callback(null, true);
+      return;
+    }
+
+    callback(null, false);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
 
 export class App {
   public readonly app: Application;
@@ -16,13 +45,13 @@ export class App {
   }
 
   private configureMiddlewares(): void {
-    this.app.use(helmet());
     this.app.use(
-      cors({
-        origin: env.FRONTEND_ORIGIN,
-        credentials: true,
+      helmet({
+        crossOriginResourcePolicy: { policy: 'cross-origin' },
       })
     );
+    this.app.use(cors(corsOptions));
+    this.app.options('*', cors(corsOptions));
     this.app.use(express.json());
     this.app.use(express.urlencoded({ extended: true }));
   }
