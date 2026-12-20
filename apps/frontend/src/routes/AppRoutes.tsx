@@ -1,0 +1,61 @@
+import { Route, Routes } from 'react-router-dom';
+import { MainLayout } from '../layouts/MainLayout';
+import { DashboardLayout } from '../layouts/DashboardLayout';
+import { ProtectedRoute } from '../components/ProtectedRoute';
+import { HomePage } from '../pages/HomePage';
+import { LoginPage } from '../pages/auth/LoginPage';
+import { RegisterPage } from '../pages/auth/RegisterPage';
+import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
+import { PermissionsPage } from '../pages/admin/PermissionsPage';
+import { UserDashboardPage } from '../pages/user/UserDashboardPage';
+import { ExamPapersPage } from '../pages/exams/ExamPapersPage';
+import { ExamPaperFormPage } from '../pages/exams/ExamPaperFormPage';
+import { MyExamsPage } from '../pages/exams/MyExamsPage';
+import { QuestionsPage } from '../pages/questions/QuestionsPage';
+import { SettingsPage } from '../pages/settings/SettingsPage';
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      {/* Public routes */}
+      <Route element={<MainLayout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+
+      {/* Authenticated routes with sidebar */}
+      <Route
+        element={
+          <ProtectedRoute>
+            <DashboardLayout />
+          </ProtectedRoute>
+        }
+      >
+        <Route
+          path="/admin"
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <AdminDashboardPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/permissions"
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <PermissionsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/dashboard" element={<UserDashboardPage />} />
+        <Route path="/exams" element={<ExamPapersPage />} />
+        <Route path="/exams/new" element={<ExamPaperFormPage />} />
+        <Route path="/exams/:id/edit" element={<ExamPaperFormPage />} />
+        <Route path="/questions" element={<QuestionsPage />} />
+        <Route path="/my-exams" element={<MyExamsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+      </Route>
+    </Routes>
+  );
+}
