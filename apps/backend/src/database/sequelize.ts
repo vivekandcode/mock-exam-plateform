@@ -1,3 +1,4 @@
+import pg from 'pg';
 import { Sequelize } from 'sequelize';
 import { env } from '../config/env.js';
 import { initModels } from './models/index.js';
@@ -9,6 +10,7 @@ const isNeonOrRemote =
 export const sequelize = env.DATABASE_URL
   ? new Sequelize(env.DATABASE_URL, {
       dialect: 'postgres',
+      dialectModule: pg,
       logging: env.NODE_ENV === 'development' ? console.log : false,
       dialectOptions: isNeonOrRemote
         ? {
