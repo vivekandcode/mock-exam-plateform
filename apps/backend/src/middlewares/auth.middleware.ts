@@ -1,9 +1,17 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { UserRole } from '@mock-exam/shared-types';
+import type { AuthUser, UserRole } from '@mock-exam/shared-types';
 import { Permission, Role, User } from '../database/sequelize.js';
 import { verifyAccessToken } from '../utils/jwt.js';
 
-export function mapUserToAuthUser(user: User): Express.Request['user'] {
+declare global {
+  namespace Express {
+    interface Request {
+      user?: AuthUser;
+    }
+  }
+}
+
+export function mapUserToAuthUser(user: User): AuthUser {
   const roleName = (user.role?.name ?? 'USER') as UserRole;
   const permissions = (user.role?.permissions ?? []).map((p) => p.name);
 

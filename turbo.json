@@ -1,5 +1,14 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
+  "globalPassThroughEnv": [
+    "DATABASE_URL",
+    "DATABASE_URL_POOLED",
+    "JWT_ACCESS_SECRET",
+    "JWT_REFRESH_SECRET",
+    "FRONTEND_ORIGIN",
+    "PORT",
+    "NODE_ENV"
+  ],
   "tasks": {
     "dev": {
       "cache": false,
@@ -7,6 +16,7 @@
     },
     "build": {
       "dependsOn": ["^build"],
+      "env": ["VITE_API_URL"],
       "outputs": ["dist/**", "build/**"]
     },
     "lint": {
