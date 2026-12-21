@@ -17,6 +17,7 @@ import { ExamRulesPage } from '../pages/exams/ExamRulesPage';
 import { LiveExamPage } from '../pages/exams/LiveExamPage';
 import { ExamResultPage } from '../pages/exams/ExamResultPage';
 import { QuestionsPage } from '../pages/questions/QuestionsPage';
+import { UsersPage } from '../pages/users/UsersPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 
 function ExamResultRedirect() {
@@ -89,6 +90,7 @@ export function AppRoutes() {
         <Route path="/exams/new" element={<ExamPaperFormPage />} />
         <Route path="/exams/:id/edit" element={<ExamPaperFormPage />} />
         <Route path="/questions" element={<QuestionsPage />} />
+        <Route path="/users" element={<UsersPage />} />
         <Route path="/my-exams" element={<Navigate to="/my-exams/available" replace />} />
         <Route path="/my-exams/available" element={<AvailableExamsPage />} />
         <Route path="/my-exams/attempts" element={<MyAttemptsPage />} />
