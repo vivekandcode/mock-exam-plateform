@@ -33,6 +33,7 @@
     "examPapers": "Exam Papers",
     "examQuestions": "Exam Questions",
     "myExams": "My Exams",
+    "users": "Users",
     "permissions": "Permissions",
     "profile": "Profile",
     "settings": "Settings"
@@ -131,6 +132,21 @@
     "uploading": "Importing...",
     "successSummary": "Imported {{imported}} question(s) successfully.",
     "assignedSummary": "Assigned {{assigned}} question(s) to this exam paper."
+  },
+  "users": {
+    "title": "Users",
+    "subtitle": "View, edit, and manage platform user accounts.",
+    "searchPlaceholder": "Search by name or email...",
+    "allRoles": "All roles",
+    "allStatuses": "All statuses",
+    "active": "Active",
+    "inactive": "Inactive",
+    "noUsers": "No users found.",
+    "view": "View",
+    "viewUser": "User Details",
+    "editUser": "Edit User",
+    "lastLogin": "Last Login",
+    "createdAt": "Joined"
   },
   "permissions": {
     "title": "Role Permissions",

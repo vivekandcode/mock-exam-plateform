@@ -51,6 +51,18 @@ export const updateRolePermissionsSchema = z.object({
 
 export type UpdateRolePermissionsInput = z.infer<typeof updateRolePermissionsSchema>;
 
+// Users management
+export const updateUserSchema = z.object({
+  firstName: z.string().trim().min(1, 'First name is required').max(80).optional(),
+  lastName: z.string().trim().min(1, 'Last name is required').max(80).optional(),
+  email: z.string().trim().email('Please enter a valid email address').max(255).optional(),
+  roleId: z.string().uuid('Invalid role ID').optional(),
+  preferredLanguage: supportedLanguageSchema.optional(),
+  isActive: z.boolean().optional(),
+});
+
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;
+
 // Exam Papers
 export const examPaperTranslationSchema = z.object({
   languageCode: supportedLanguageSchema,

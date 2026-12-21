@@ -26,6 +26,21 @@ export interface AuthResponse {
   refreshToken: string;
 }
 
+export interface UserSummaryDto {
+  id: string;
+  firstName: string;
+  lastName: string;
+  email: string;
+  roleId: string;
+  role: UserRole;
+  preferredLanguage: SupportedLanguage;
+  isActive: boolean;
+  isEmailVerified: boolean;
+  lastLoginAt: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface PermissionDto {
   id: string;
   name: string;

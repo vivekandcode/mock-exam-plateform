@@ -65,6 +65,11 @@ export function DashboardLayout() {
       ],
     },
     {
+      to: '/users',
+      label: t('navigation.users'),
+      show: canAccess('users:read'),
+    },
+    {
       to: '/admin/permissions',
       label: t('navigation.permissions'),
       show: canAccess('roles:manage'),
