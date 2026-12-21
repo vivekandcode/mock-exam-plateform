@@ -3,10 +3,149 @@
 @theme {
   --font-sans: "Noto Sans Gujarati", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+
+  /* Brand Palette: Bright Snow */
+  --color-bright-snow-50: #f0f2f4;
+  --color-bright-snow-100: #e1e6ea;
+  --color-bright-snow-200: #c3ccd5;
+  --color-bright-snow-300: #a5b3c0;
+  --color-bright-snow-400: #8899aa;
+  --color-bright-snow-500: #6a7f95;
+  --color-bright-snow-600: #556677;
+  --color-bright-snow-700: #3f4c5a;
+  --color-bright-snow-800: #2a333c;
+  --color-bright-snow-900: #15191e;
+  --color-bright-snow-950: #0f1215;
+
+  /* Brand Palette: Platinum */
+  --color-platinum-50: #f0f2f4;
+  --color-platinum-100: #e1e6ea;
+  --color-platinum-200: #c4ccd4;
+  --color-platinum-300: #a6b3bf;
+  --color-platinum-400: #8999a9;
+  --color-platinum-500: #6b7f94;
+  --color-platinum-600: #566676;
+  --color-platinum-700: #404c59;
+  --color-platinum-800: #2b333b;
+  --color-platinum-900: #15191e;
+  --color-platinum-950: #0f1215;
+
+  /* Brand Palette: Alabaster Grey */
+  --color-alabaster-grey-50: #f0f2f4;
+  --color-alabaster-grey-100: #e2e6e9;
+  --color-alabaster-grey-200: #c5ccd3;
+  --color-alabaster-grey-300: #a8b3bd;
+  --color-alabaster-grey-400: #8b99a7;
+  --color-alabaster-grey-500: #6e7f91;
+  --color-alabaster-grey-600: #586674;
+  --color-alabaster-grey-700: #424c57;
+  --color-alabaster-grey-800: #2c333a;
+  --color-alabaster-grey-900: #16191d;
+  --color-alabaster-grey-950: #0f1214;
+
+  /* Brand Palette: Pale Slate */
+  --color-pale-slate-50: #f1f2f4;
+  --color-pale-slate-100: #e3e6e8;
+  --color-pale-slate-200: #c6ccd2;
+  --color-pale-slate-300: #aab3bb;
+  --color-pale-slate-400: #8e99a4;
+  --color-pale-slate-500: #717f8e;
+  --color-pale-slate-600: #5b6671;
+  --color-pale-slate-700: #444c55;
+  --color-pale-slate-800: #2d3339;
+  --color-pale-slate-900: #17191c;
+  --color-pale-slate-950: #101214;
+
+  /* Brand Palette: Slate Grey */
+  --color-slate-grey-50: #f1f2f3;
+  --color-slate-grey-100: #e4e6e7;
+  --color-slate-grey-200: #c8ccd0;
+  --color-slate-grey-300: #adb3b8;
+  --color-slate-grey-400: #9299a0;
+  --color-slate-grey-500: #778088;
+  --color-slate-grey-600: #5f666d;
+  --color-slate-grey-700: #474d52;
+  --color-slate-grey-800: #2f3337;
+  --color-slate-grey-900: #181a1b;
+  --color-slate-grey-950: #111213;
+
+  /* Brand Palette: Iron Grey */
+  --color-iron-grey-50: #f1f2f3;
+  --color-iron-grey-100: #e3e6e8;
+  --color-iron-grey-200: #c7ccd1;
+  --color-iron-grey-300: #acb3b9;
+  --color-iron-grey-400: #9099a2;
+  --color-iron-grey-500: #747f8b;
+  --color-iron-grey-600: #5d666f;
+  --color-iron-grey-700: #464c53;
+  --color-iron-grey-800: #2e3338;
+  --color-iron-grey-900: #171a1c;
+  --color-iron-grey-950: #101213;
+
+  /* Brand Palette: Gunmetal */
+  --color-gunmetal-50: #f1f2f4;
+  --color-gunmetal-100: #e3e6e8;
+  --color-gunmetal-200: #c7ccd1;
+  --color-gunmetal-300: #abb3ba;
+  --color-gunmetal-400: #8f99a3;
+  --color-gunmetal-500: #737f8c;
+  --color-gunmetal-600: #5c6670;
+  --color-gunmetal-700: #454c54;
+  --color-gunmetal-800: #2e3338;
+  --color-gunmetal-900: #17191c;
+  --color-gunmetal-950: #101214;
+
+  /* Brand Palette: Carbon Black */
+  --color-carbon-black-50: #f1f2f4;
+  --color-carbon-black-100: #e3e6e8;
+  --color-carbon-black-200: #c6ccd2;
+  --color-carbon-black-300: #aab3bb;
+  --color-carbon-black-400: #8e99a4;
+  --color-carbon-black-500: #717f8e;
+  --color-carbon-black-600: #5b6671;
+  --color-carbon-black-700: #444c55;
+  --color-carbon-black-800: #2d3339;
+  --color-carbon-black-900: #17191c;
+  --color-carbon-black-950: #101214;
+
+  /* Neutral UI Scale (mapped from Bright Snow / Platinum / Carbon Black) */
+  --color-slate-50: #f0f2f4;
+  --color-slate-100: #e1e6ea;
+  --color-slate-200: #c4ccd4;
+  --color-slate-300: #a6b3bf;
+  --color-slate-400: #8999a9;
+  --color-slate-500: #556677;
+  --color-slate-600: #454c54;
+  --color-slate-700: #2e3338;
+  --color-slate-800: #171a1c;
+  --color-slate-900: #15191e;
+  --color-slate-950: #0f1215;
+
+  /* Primary Accent Scale (mapped from Gunmetal / Iron Grey / Carbon Black) */
+  --color-indigo-50: #e3e6e8;
+  --color-indigo-100: #c7ccd1;
+  --color-indigo-200: #abb3ba;
+  --color-indigo-300: #8f99a3;
+  --color-indigo-400: #737f8c;
+  --color-indigo-500: #5c6670;
+  --color-indigo-600: #2e3338;
+  --color-indigo-700: #17191c;
+  --color-indigo-800: #15191e;
+  --color-indigo-900: #101214;
+  --color-indigo-950: #0f1214;
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
+    background-color: var(--color-bright-snow-50);
+    color: var(--color-carbon-black-900);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--color-bright-snow-50);
+    color: var(--color-carbon-black-900);
   }
 }
