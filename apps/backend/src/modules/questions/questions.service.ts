@@ -50,8 +50,6 @@ export function mapQuestion(question: Question): QuestionDto {
     subject: question.subject,
     topic: question.topic,
     difficulty: question.difficulty,
-    defaultMarks: Number(question.defaultMarks),
-    negativeMarks: Number(question.negativeMarks),
     imageUrl: question.imageUrl,
     isActive: question.isActive,
     translations: (question.translations ?? []).map((t) => ({
@@ -158,8 +156,6 @@ export class QuestionsService {
           subject: input.subject || null,
           topic: input.topic || null,
           difficulty: input.difficulty,
-          defaultMarks: String(input.defaultMarks),
-          negativeMarks: String(input.negativeMarks),
           imageUrl: input.imageUrl || null,
           isActive: input.isActive,
           createdBy: userId,
@@ -168,23 +164,20 @@ export class QuestionsService {
         { transaction }
       );
 
-      await QuestionTranslation.bulkCreate(
-        [
-          {
+      const questionTranslationsPayload = (['en', 'gu'] as const)
+        .map((lang) => {
+          const data = input.translations[lang];
+          if (!data?.questionText?.trim()) return null;
+          return {
             questionId: question.id,
-            languageCode: 'en',
-            questionText: input.translations.en.questionText,
-            explanation: input.translations.en.explanation || null,
-          },
-          {
-            questionId: question.id,
-            languageCode: 'gu',
-            questionText: input.translations.gu.questionText,
-            explanation: input.translations.gu.explanation || null,
-          },
-        ],
-        { transaction }
-      );
+            languageCode: lang,
+            questionText: data.questionText.trim(),
+            explanation: data.explanation || null,
+          };
+        })
+        .filter((row): row is NonNullable<typeof row> => row !== null);
+
+      await QuestionTranslation.bulkCreate(questionTranslationsPayload, { transaction });
 
       for (let i = 0; i < input.options.length; i++) {
         const optionInput = input.options[i]!;
@@ -198,21 +191,16 @@ export class QuestionsService {
           { transaction }
         );
 
-        await QuestionOptionTranslation.bulkCreate(
-          [
-            {
-              optionId: option.id,
-              languageCode: 'en',
-              optionText: optionInput.translations.en,
-            },
-            {
-              optionId: option.id,
-              languageCode: 'gu',
-              optionText: optionInput.translations.gu,
-            },
-          ],
-          { transaction }
-        );
+        const optionTranslationsPayload = (['en', 'gu'] as const)
+          .filter((lang) => Boolean(input.translations[lang]?.questionText?.trim()))
+          .map((lang) => ({
+            optionId: option.id,
+            languageCode: lang,
+            optionText: (optionInput.translations[lang] ?? '').trim(),
+          }))
+          .filter((row) => row.optionText.length > 0);
+
+        await QuestionOptionTranslation.bulkCreate(optionTranslationsPayload, { transaction });
       }
 
       if (input.examPaperId) {
@@ -261,8 +249,6 @@ export class QuestionsService {
           subject: input.subject || null,
           topic: input.topic || null,
           difficulty: input.difficulty,
-          defaultMarks: String(input.defaultMarks),
-          negativeMarks: String(input.negativeMarks),
           imageUrl: input.imageUrl || null,
           isActive: input.isActive,
           updatedBy: userId,
@@ -271,28 +257,33 @@ export class QuestionsService {
       );
 
       for (const lang of ['en', 'gu'] as const) {
+        const data = input.translations[lang];
         const existing = await QuestionTranslation.findOne({
           where: { questionId: question.id, languageCode: lang },
           transaction,
         });
-        if (existing) {
-          await existing.update(
-            {
-              questionText: input.translations[lang].questionText,
-              explanation: input.translations[lang].explanation || null,
-            },
-            { transaction }
-          );
-        } else {
-          await QuestionTranslation.create(
-            {
-              questionId: question.id,
-              languageCode: lang,
-              questionText: input.translations[lang].questionText,
-              explanation: input.translations[lang].explanation || null,
-            },
-            { transaction }
-          );
+        if (data?.questionText?.trim()) {
+          if (existing) {
+            await existing.update(
+              {
+                questionText: data.questionText.trim(),
+                explanation: data.explanation || null,
+              },
+              { transaction }
+            );
+          } else {
+            await QuestionTranslation.create(
+              {
+                questionId: question.id,
+                languageCode: lang,
+                questionText: data.questionText.trim(),
+                explanation: data.explanation || null,
+              },
+              { transaction }
+            );
+          }
+        } else if (existing) {
+          await existing.destroy({ transaction });
         }
       }
 
@@ -320,21 +311,16 @@ export class QuestionsService {
           { transaction }
         );
 
-        await QuestionOptionTranslation.bulkCreate(
-          [
-            {
-              optionId: option.id,
-              languageCode: 'en',
-              optionText: optionInput.translations.en,
-            },
-            {
-              optionId: option.id,
-              languageCode: 'gu',
-              optionText: optionInput.translations.gu,
-            },
-          ],
-          { transaction }
-        );
+        const optionTranslationsPayload = (['en', 'gu'] as const)
+          .filter((lang) => Boolean(input.translations[lang]?.questionText?.trim()))
+          .map((lang) => ({
+            optionId: option.id,
+            languageCode: lang,
+            optionText: (optionInput.translations[lang] ?? '').trim(),
+          }))
+          .filter((row) => row.optionText.length > 0);
+
+        await QuestionOptionTranslation.bulkCreate(optionTranslationsPayload, { transaction });
       }
     });
 

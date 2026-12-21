@@ -133,7 +133,6 @@ export function QuestionsPage() {
                       </span>
                       {q.subject && <span>{q.subject}</span>}
                       {q.topic && <span>/ {q.topic}</span>}
-                      <span>• {q.defaultMarks} marks</span>
                     </div>
                     <p className="mt-2 text-sm font-medium text-slate-900">{text}</p>
                     <ul className="mt-3 grid grid-cols-1 gap-1.5 text-xs text-slate-600 sm:grid-cols-2">

@@ -22,6 +22,10 @@ const PERMISSIONS = [
   { name: 'exams:create', module: 'exams', description: 'Create new exams' },
   { name: 'exams:update', module: 'exams', description: 'Edit existing exams' },
   { name: 'exams:delete', module: 'exams', description: 'Delete exams' },
+  { name: 'exams:read_own', module: 'exams', description: 'View exams created by yourself' },
+  { name: 'exams:create_own', module: 'exams', description: 'Create your own exams' },
+  { name: 'exams:update_own', module: 'exams', description: 'Edit exams created by yourself' },
+  { name: 'exams:delete_own', module: 'exams', description: 'Delete exams created by yourself' },
   { name: 'questions:read', module: 'questions', description: 'View questions in the question bank' },
   { name: 'questions:create', module: 'questions', description: 'Create new questions' },
   { name: 'questions:update', module: 'questions', description: 'Edit existing questions' },
@@ -32,7 +36,15 @@ const PERMISSIONS = [
   { name: 'results:read_all', module: 'results', description: 'View all users exam results and analytics' },
 ] as const;
 
-const USER_PERMISSIONS = new Set(['exams:read', 'attempts:create', 'results:read_own']);
+const USER_PERMISSIONS = new Set([
+  'exams:read',
+  'exams:read_own',
+  'exams:create_own',
+  'exams:update_own',
+  'exams:delete_own',
+  'attempts:create',
+  'results:read_own',
+]);
 
 async function seed(): Promise<void> {
   if (!sequelize) {

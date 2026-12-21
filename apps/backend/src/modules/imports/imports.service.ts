@@ -27,8 +27,6 @@ export const TEMPLATE_HEADERS = [
   'option_d_en',
   'option_d_gu',
   'correct_option',
-  'default_marks',
-  'negative_marks',
   'difficulty',
   'subject',
   'topic',
@@ -48,8 +46,6 @@ interface ParsedRow {
   questionEn: string;
   questionGu: string;
   options: Array<{ en: string; gu: string; isCorrect: boolean }>;
-  defaultMarks: number;
-  negativeMarks: number;
   difficulty: DifficultyLevel;
   subject: string | null;
   topic: string | null;
@@ -94,8 +90,6 @@ export class ImportsService {
       option_d_en: 'Vadodara',
       option_d_gu: 'વડોદરા',
       correct_option: 'B',
-      default_marks: 1,
-      negative_marks: 0.25,
       difficulty: 'EASY',
       subject: 'General Knowledge',
       topic: 'Gujarat Geography',
@@ -176,34 +170,31 @@ export class ImportsService {
       const optionDGu = cellToString(row.option_d_gu);
 
       const correctOptionRaw = cellToString(row.correct_option);
-      const defaultMarksRaw = cellToString(row.default_marks);
-      const negativeMarksRaw = cellToString(row.negative_marks);
       const difficultyRaw = cellToString(row.difficulty);
       const subject = cellToString(row.subject) || null;
       const topic = cellToString(row.topic) || null;
       const explanationEn = cellToString(row.explanation_en) || null;
       const explanationGu = cellToString(row.explanation_gu) || null;
 
-      if (!questionEn) rowErrors.push('question_en is required');
-      if (!questionGu) rowErrors.push('question_gu is required');
-      if (!optionAEn || !optionAGu) rowErrors.push('option_a_en and option_a_gu are required');
-      if (!optionBEn || !optionBGu) rowErrors.push('option_b_en and option_b_gu are required');
-      if (!optionCEn || !optionCGu) rowErrors.push('option_c_en and option_c_gu are required');
-      if (!optionDEn || !optionDGu) rowErrors.push('option_d_en and option_d_gu are required');
+      if (!questionEn && !questionGu) {
+        rowErrors.push('At least one of question_en or question_gu is required');
+      }
+      if (questionEn) {
+        if (!optionAEn) rowErrors.push('option_a_en is required when question_en is provided');
+        if (!optionBEn) rowErrors.push('option_b_en is required when question_en is provided');
+        if (!optionCEn) rowErrors.push('option_c_en is required when question_en is provided');
+        if (!optionDEn) rowErrors.push('option_d_en is required when question_en is provided');
+      }
+      if (questionGu) {
+        if (!optionAGu) rowErrors.push('option_a_gu is required when question_gu is provided');
+        if (!optionBGu) rowErrors.push('option_b_gu is required when question_gu is provided');
+        if (!optionCGu) rowErrors.push('option_c_gu is required when question_gu is provided');
+        if (!optionDGu) rowErrors.push('option_d_gu is required when question_gu is provided');
+      }
 
       const correctIndex = parseCorrectOptionIndex(correctOptionRaw);
       if (correctIndex === null) {
         rowErrors.push('correct_option must be A, B, C, or D (or 1-4)');
-      }
-
-      const defaultMarks = defaultMarksRaw === '' ? 1 : Number(defaultMarksRaw);
-      if (Number.isNaN(defaultMarks) || defaultMarks < 0) {
-        rowErrors.push('default_marks must be a non-negative number');
-      }
-
-      const negativeMarks = negativeMarksRaw === '' ? 0 : Number(negativeMarksRaw);
-      if (Number.isNaN(negativeMarks) || negativeMarks < 0) {
-        rowErrors.push('negative_marks must be a non-negative number');
       }
 
       const difficulty = parseDifficulty(difficultyRaw);
@@ -225,8 +216,6 @@ export class ImportsService {
           { en: optionCEn, gu: optionCGu, isCorrect: correctIndex === 2 },
           { en: optionDEn, gu: optionDGu, isCorrect: correctIndex === 3 },
         ],
-        defaultMarks,
-        negativeMarks,
         difficulty: difficulty!,
         subject,
         topic,
@@ -275,8 +264,6 @@ export class ImportsService {
           subject: parsed.subject,
           topic: parsed.topic,
           difficulty: parsed.difficulty,
-          defaultMarks: String(parsed.defaultMarks),
-          negativeMarks: String(parsed.negativeMarks),
           isActive: true,
           createdBy: userId,
           updatedBy: userId,
@@ -295,20 +282,29 @@ export class ImportsService {
 
       const questionTranslationsPayload = createdQuestions.flatMap((q, idx) => {
         const parsed = parsedRows[idx]!;
-        return [
-          {
+        const rows: Array<{
+          questionId: string;
+          languageCode: 'en' | 'gu';
+          questionText: string;
+          explanation: string | null;
+        }> = [];
+        if (parsed.questionEn) {
+          rows.push({
             questionId: q.id,
-            languageCode: 'en' as const,
+            languageCode: 'en',
             questionText: parsed.questionEn,
             explanation: parsed.explanationEn,
-          },
-          {
+          });
+        }
+        if (parsed.questionGu) {
+          rows.push({
             questionId: q.id,
-            languageCode: 'gu' as const,
+            languageCode: 'gu',
             questionText: parsed.questionGu,
             explanation: parsed.explanationGu,
-          },
-        ];
+          });
+        }
+        return rows;
       });
 
       await QuestionTranslation.bulkCreate(questionTranslationsPayload, { transaction });
@@ -348,19 +344,28 @@ export class ImportsService {
       const optionTranslationsPayload = createdOptions.flatMap((option, idx) => {
         const qIdx = Math.floor(idx / 4);
         const oIdx = idx % 4;
-        const opt = parsedRows[qIdx]!.options[oIdx]!;
-        return [
-          {
+        const parsed = parsedRows[qIdx]!;
+        const opt = parsed.options[oIdx]!;
+        const rows: Array<{
+          optionId: string;
+          languageCode: 'en' | 'gu';
+          optionText: string;
+        }> = [];
+        if (parsed.questionEn && opt.en) {
+          rows.push({
             optionId: option.id,
-            languageCode: 'en' as const,
+            languageCode: 'en',
             optionText: opt.en,
-          },
-          {
+          });
+        }
+        if (parsed.questionGu && opt.gu) {
+          rows.push({
             optionId: option.id,
-            languageCode: 'gu' as const,
+            languageCode: 'gu',
             optionText: opt.gu,
-          },
-        ];
+          });
+        }
+        return rows;
       });
 
       await QuestionOptionTranslation.bulkCreate(optionTranslationsPayload, { transaction });

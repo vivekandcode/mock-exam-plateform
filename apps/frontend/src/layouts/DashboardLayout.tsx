@@ -1,14 +1,31 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelector } from '../components/LanguageSelector';
 import { useAuth } from '../store/AuthContext';
+
+interface NavItem {
+  to: string;
+  label: string;
+  show: boolean;
+  children?: { to: string; label: string }[];
+}
 
 export function DashboardLayout() {
   const { t } = useTranslation();
   const { user, logout, hasPermission } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => ({
+    '/my-exams': location.pathname.startsWith('/my-exams'),
+  }));
+
+  useEffect(() => {
+    if (location.pathname.startsWith('/my-exams')) {
+      setExpandedGroups((prev) => (prev['/my-exams'] ? prev : { ...prev, '/my-exams': true }));
+    }
+  }, [location.pathname]);
 
   useEffect(() => {
     document.title = t('common.appName');
@@ -16,7 +33,7 @@ export function DashboardLayout() {
 
   const canAccess = (perm?: string) => !perm || hasPermission(perm);
 
-  const navItems = [
+  const navItems: NavItem[] = [
     {
       to: user?.role === 'ADMIN' || user?.role === 'ROOT' ? '/admin' : '/dashboard',
       label: t('navigation.dashboard'),
@@ -25,7 +42,7 @@ export function DashboardLayout() {
     {
       to: '/exams',
       label: t('navigation.examPapers'),
-      show: canAccess('exams:read'),
+      show: hasPermission('exams:read') || hasPermission('exams:read_own'),
     },
     {
       to: '/questions',
@@ -36,6 +53,16 @@ export function DashboardLayout() {
       to: '/my-exams',
       label: t('navigation.myExams'),
       show: true,
+      children: [
+        {
+          to: '/my-exams/available',
+          label: t('examSession.availableExams'),
+        },
+        {
+          to: '/my-exams/attempts',
+          label: t('examSession.attemptHistory'),
+        },
+      ],
     },
     {
       to: '/admin/permissions',
@@ -48,6 +75,10 @@ export function DashboardLayout() {
       show: true,
     },
   ].filter((item) => item.show);
+
+  const toggleGroup = (key: string) => {
+    setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const handleLogout = () => {
     logout();
@@ -85,22 +116,81 @@ export function DashboardLayout() {
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                `block rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                  isActive
-                    ? 'bg-indigo-50 text-indigo-700'
-                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                }`
-              }
-            >
-              {item.label}
-            </NavLink>
-          ))}
+          {navItems.map((item) => {
+            if (item.children && item.children.length > 0) {
+              const isGroupActive = location.pathname.startsWith(item.to);
+              const isExpanded = Boolean(expandedGroups[item.to]);
+
+              return (
+                <div key={item.to} className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(item.to)}
+                    aria-expanded={isExpanded}
+                    className={`flex w-full items-center justify-between rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                      isGroupActive
+                        ? 'bg-indigo-50/70 text-indigo-700'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    <svg
+                      className={`h-4 w-4 shrink-0 transition-transform ${
+                        isExpanded ? 'rotate-180' : ''
+                      }`}
+                      viewBox="0 0 20 20"
+                      fill="currentColor"
+                      aria-hidden="true"
+                    >
+                      <path
+                        fillRule="evenodd"
+                        d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+                        clipRule="evenodd"
+                      />
+                    </svg>
+                  </button>
+
+                  {isExpanded && (
+                    <div className="space-y-1 pl-4">
+                      {item.children.map((child) => (
+                        <NavLink
+                          key={child.to}
+                          to={child.to}
+                          onClick={() => setSidebarOpen(false)}
+                          className={({ isActive }) =>
+                            `block rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
+                              isActive
+                                ? 'bg-indigo-50 text-indigo-700'
+                                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                            }`
+                          }
+                        >
+                          {child.label}
+                        </NavLink>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={() => setSidebarOpen(false)}
+                className={({ isActive }) =>
+                  `block rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                  }`
+                }
+              >
+                {item.label}
+              </NavLink>
+            );
+          })}
         </nav>
 
         <div className="border-t border-slate-200 p-4 text-xs text-slate-500">

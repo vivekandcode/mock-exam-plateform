@@ -40,8 +40,6 @@ export function QuestionFormModal({
   const [subject, setSubject] = useState('');
   const [topic, setTopic] = useState('');
   const [difficulty, setDifficulty] = useState<DifficultyLevel>('MEDIUM');
-  const [defaultMarks, setDefaultMarks] = useState('1');
-  const [negativeMarks, setNegativeMarks] = useState('0');
   const [questionEn, setQuestionEn] = useState('');
   const [questionGu, setQuestionGu] = useState('');
   const [explanationEn, setExplanationEn] = useState('');
@@ -61,8 +59,6 @@ export function QuestionFormModal({
       setSubject(initialQuestion.subject ?? '');
       setTopic(initialQuestion.topic ?? '');
       setDifficulty(initialQuestion.difficulty);
-      setDefaultMarks(String(initialQuestion.defaultMarks));
-      setNegativeMarks(String(initialQuestion.negativeMarks));
       setQuestionEn(enT?.questionText ?? '');
       setQuestionGu(guT?.questionText ?? '');
       setExplanationEn(enT?.explanation ?? '');
@@ -90,8 +86,6 @@ export function QuestionFormModal({
       setSubject('');
       setTopic('');
       setDifficulty('MEDIUM');
-      setDefaultMarks('1');
-      setNegativeMarks('0');
       setQuestionEn('');
       setQuestionGu('');
       setExplanationEn('');
@@ -113,15 +107,22 @@ export function QuestionFormModal({
     e.preventDefault();
     setError(null);
 
-    if (!questionEn.trim() || !questionGu.trim()) {
-      setError('Both English and Gujarati question texts are required.');
+    const hasEn = Boolean(questionEn.trim());
+    const hasGu = Boolean(questionGu.trim());
+
+    if (!hasEn && !hasGu) {
+      setError('Please provide the question text in at least one language (English or Gujarati).');
       return;
     }
 
     for (let i = 0; i < 4; i++) {
       const opt = options[i]!;
-      if (!opt.en.trim() || !opt.gu.trim()) {
-        setError(`Option ${OPTION_LABELS[i]} must be filled in both English and Gujarati.`);
+      if (hasEn && !opt.en.trim()) {
+        setError(`English text for option ${OPTION_LABELS[i]} is required.`);
+        return;
+      }
+      if (hasGu && !opt.gu.trim()) {
+        setError(`Gujarati text for option ${OPTION_LABELS[i]} is required.`);
         return;
       }
     }
@@ -132,8 +133,6 @@ export function QuestionFormModal({
         subject: subject.trim() || null,
         topic: topic.trim() || null,
         difficulty,
-        defaultMarks: Number(defaultMarks),
-        negativeMarks: Number(negativeMarks),
         isActive: true,
         examPaperId: initialQuestion ? undefined : examPaperId ?? null,
         translations: {
@@ -199,8 +198,8 @@ export function QuestionFormModal({
           )}
 
           {/* Metadata */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="lg:col-span-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
               <label className="block text-xs font-medium text-slate-700">
                 {t('questions.subject')}
               </label>
@@ -236,61 +235,37 @@ export function QuestionFormModal({
                 <option value="HARD">HARD</option>
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  {t('questions.defaultMarks')}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.25"
-                  value={defaultMarks}
-                  onChange={(e) => setDefaultMarks(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  {t('questions.negativeMarks')}
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="0.25"
-                  value={negativeMarks}
-                  onChange={(e) => setNegativeMarks(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-            </div>
           </div>
 
           {/* Bilingual Question Text */}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <label className="block text-xs font-medium text-slate-700">
-                {t('questions.questionTextEn')} *
-              </label>
-              <textarea
-                rows={3}
-                value={questionEn}
-                onChange={(e) => setQuestionEn(e.target.value)}
-                required
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700">
-                {t('questions.questionTextGu')} *
-              </label>
-              <textarea
-                rows={3}
-                value={questionGu}
-                onChange={(e) => setQuestionGu(e.target.value)}
-                required
-                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-              />
+          <div>
+            <p className="mb-2 text-xs text-slate-500">
+              Fill in at least one language (English or Gujarati). Options are required for each
+              language you fill.
+            </p>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  {t('questions.questionTextEn')}
+                </label>
+                <textarea
+                  rows={3}
+                  value={questionEn}
+                  onChange={(e) => setQuestionEn(e.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700">
+                  {t('questions.questionTextGu')}
+                </label>
+                <textarea
+                  rows={3}
+                  value={questionGu}
+                  onChange={(e) => setQuestionGu(e.target.value)}
+                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
             </div>
           </div>
 
@@ -324,7 +299,6 @@ export function QuestionFormModal({
                     placeholder={t('questions.optionEn', { label })}
                     value={options[idx]?.en ?? ''}
                     onChange={(e) => updateOption(idx, 'en', e.target.value)}
-                    required
                     className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   />
                   <input
@@ -332,7 +306,6 @@ export function QuestionFormModal({
                     placeholder={t('questions.optionGu', { label })}
                     value={options[idx]?.gu ?? ''}
                     onChange={(e) => updateOption(idx, 'gu', e.target.value)}
-                    required
                     className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                   />
                 </div>

@@ -21,12 +21,17 @@ export function ExamPaperFormPage() {
 
   const canCreateQuestion = hasPermission('questions:create');
   const canImport = hasPermission('imports:execute');
+  const canPublishGlobally = isEditing
+    ? hasPermission('exams:update')
+    : hasPermission('exams:create');
 
   const [slug, setSlug] = useState('');
   const [durationMinutes, setDurationMinutes] = useState('60');
   const [totalMarks, setTotalMarks] = useState('100');
   const [passingMarks, setPassingMarks] = useState('35');
+  const [marksPerQuestion, setMarksPerQuestion] = useState('1');
   const [negativeMarking, setNegativeMarking] = useState(false);
+  const [negativeMarks, setNegativeMarks] = useState('0');
   const [status, setStatus] = useState<ExamStatus>('DRAFT');
 
   const [titleEn, setTitleEn] = useState('');
@@ -71,7 +76,9 @@ export function ExamPaperFormPage() {
     setDurationMinutes(String(exam.durationMinutes));
     setTotalMarks(String(exam.totalMarks));
     setPassingMarks(String(exam.passingMarks));
+    setMarksPerQuestion(String(exam.marksPerQuestion));
     setNegativeMarking(exam.negativeMarking);
+    setNegativeMarks(String(exam.negativeMarks));
     setStatus(exam.status);
     setTitleEn(enT?.title ?? '');
     setTitleGu(guT?.title ?? '');
@@ -85,6 +92,12 @@ export function ExamPaperFormPage() {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+
+    if (!titleEn.trim() && !titleGu.trim()) {
+      setError('Please provide the exam title in at least one language (English or Gujarati).');
+      return;
+    }
+
     setSaving(true);
 
     try {
@@ -93,7 +106,9 @@ export function ExamPaperFormPage() {
         durationMinutes: Number(durationMinutes),
         totalMarks: Number(totalMarks),
         passingMarks: Number(passingMarks),
+        marksPerQuestion: Number(marksPerQuestion),
         negativeMarking,
+        negativeMarks: negativeMarking ? Number(negativeMarks) : 0,
         status,
         translations: {
           en: {
@@ -247,7 +262,7 @@ export function ExamPaperFormPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-6">
+        <div className="flex flex-wrap items-end gap-6">
           <div>
             <label className="block text-xs font-medium text-slate-700">{t('exams.status')}</label>
             <select
@@ -256,12 +271,30 @@ export function ExamPaperFormPage() {
               className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
             >
               <option value="DRAFT">DRAFT</option>
-              <option value="PUBLISHED">PUBLISHED</option>
+              <option value="SELF_PUBLISHED">SELF_PUBLISHED</option>
+              {(canPublishGlobally || status === 'PUBLISHED') && (
+                <option value="PUBLISHED">PUBLISHED</option>
+              )}
               <option value="ARCHIVED">ARCHIVED</option>
             </select>
           </div>
 
-          <label className="mt-5 flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+          <div className="w-40">
+            <label className="block text-xs font-medium text-slate-700">
+              {t('exams.marksPerQuestion')} *
+            </label>
+            <input
+              type="number"
+              min="0"
+              step="0.25"
+              value={marksPerQuestion}
+              onChange={(e) => setMarksPerQuestion(e.target.value)}
+              required
+              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+            />
+          </div>
+
+          <label className="mb-2 flex cursor-pointer items-center gap-2 text-sm text-slate-700">
             <input
               type="checkbox"
               checked={negativeMarking}
@@ -270,21 +303,41 @@ export function ExamPaperFormPage() {
             />
             {t('exams.negativeMarking')}
           </label>
+
+          {negativeMarking && (
+            <div className="w-44">
+              <label className="block text-xs font-medium text-slate-700">
+                {t('exams.negativeMarksPerQuestion')} *
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="0.05"
+                value={negativeMarks}
+                onChange={(e) => setNegativeMarks(e.target.value)}
+                required
+                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+              />
+            </div>
+          )}
         </div>
 
         {/* Bilingual Exam Details */}
-        <div className="grid grid-cols-1 gap-6 border-t border-slate-200 pt-6 md:grid-cols-2">
+        <div className="border-t border-slate-200 pt-6">
+          <p className="mb-4 text-xs text-slate-500">
+            Provide details in at least one language (English or Gujarati).
+          </p>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div className="space-y-4">
             <h2 className="text-sm font-semibold text-indigo-700">English</h2>
             <div>
               <label className="block text-xs font-medium text-slate-700">
-                {t('exams.titleEn')} *
+                {t('exams.titleEn')}
               </label>
               <input
                 type="text"
                 value={titleEn}
                 onChange={(e) => setTitleEn(e.target.value)}
-                required
                 className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
               />
             </div>
@@ -316,13 +369,12 @@ export function ExamPaperFormPage() {
             <h2 className="text-sm font-semibold text-indigo-700">ગુજરાતી</h2>
             <div>
               <label className="block text-xs font-medium text-slate-700">
-                {t('exams.titleGu')} *
+                {t('exams.titleGu')}
               </label>
               <input
                 type="text"
                 value={titleGu}
                 onChange={(e) => setTitleGu(e.target.value)}
-                required
                 className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
               />
             </div>
@@ -348,6 +400,7 @@ export function ExamPaperFormPage() {
                 className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
               />
             </div>
+          </div>
           </div>
         </div>
 
@@ -426,7 +479,7 @@ export function ExamPaperFormPage() {
                       <span className="font-semibold text-slate-700">#{item.displayOrder}</span>
                       <span>{item.question.difficulty}</span>
                       {item.question.subject && <span>• {item.question.subject}</span>}
-                      <span>• {item.marks ?? item.question.defaultMarks} marks</span>
+                      <span>• {marksPerQuestion} marks</span>
                     </div>
                     <p className="mt-1 text-sm font-medium text-slate-900">{qText}</p>
                     <ul className="mt-2 grid grid-cols-1 gap-1 text-xs text-slate-600 sm:grid-cols-2">

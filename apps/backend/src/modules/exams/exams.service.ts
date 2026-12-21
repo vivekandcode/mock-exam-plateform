@@ -25,9 +25,12 @@ function mapExamPaper(exam: ExamPaper, questionCount?: number): ExamPaperDto {
     durationMinutes: exam.durationMinutes,
     totalMarks: Number(exam.totalMarks),
     passingMarks: Number(exam.passingMarks),
+    marksPerQuestion: Number(exam.marksPerQuestion),
     negativeMarking: exam.negativeMarking,
+    negativeMarks: Number(exam.negativeMarks),
     status: exam.status,
     publishedAt: exam.publishedAt ? exam.publishedAt.toISOString() : null,
+    createdBy: exam.createdBy ?? null,
     translations: (exam.translations ?? []).map((t) => ({
       languageCode: t.languageCode,
       title: t.title,
@@ -54,14 +57,21 @@ export class ExamsService {
   public async listExams(filters: {
     search?: string;
     status?: string;
+    createdBy?: string;
     page?: number;
     limit?: number;
   }): Promise<PaginatedResponse<ExamPaperDto>> {
     const { page, limit, offset } = normalizePagination(filters.page, filters.limit);
 
     const whereClause: Record<string, unknown> = {};
-    if (filters.status && ['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(filters.status)) {
+    if (
+      filters.status &&
+      ['DRAFT', 'SELF_PUBLISHED', 'PUBLISHED', 'ARCHIVED'].includes(filters.status)
+    ) {
       whereClause.status = filters.status;
+    }
+    if (filters.createdBy) {
+      whereClause.createdBy = filters.createdBy;
     }
 
     const exams = await ExamPaper.findAll({
@@ -113,7 +123,10 @@ export class ExamsService {
     };
   }
 
-  public async getExamById(id: string): Promise<ExamPaperDto> {
+  public async getExamById(
+    id: string,
+    access?: { userId: string; canAccessAll: boolean }
+  ): Promise<ExamPaperDto> {
     const exam = await ExamPaper.findByPk(id, {
       include: [
         {
@@ -124,6 +137,9 @@ export class ExamsService {
     });
     if (!exam) {
       throw new HttpError(404, 'Exam paper not found');
+    }
+    if (access && !access.canAccessAll && exam.createdBy !== access.userId) {
+      throw new HttpError(403, 'Forbidden: you can only view exams created by yourself');
     }
 
     const questionCount = await ExamPaperQuestion.count({
@@ -136,11 +152,15 @@ export class ExamsService {
   public async listExamQuestions(
     examPaperId: string,
     pageInput?: number,
-    limitInput?: number
+    limitInput?: number,
+    access?: { userId: string; canAccessAll: boolean }
   ): Promise<PaginatedResponse<ExamPaperQuestionDto>> {
-    const exam = await ExamPaper.findByPk(examPaperId, { attributes: ['id'] });
+    const exam = await ExamPaper.findByPk(examPaperId, { attributes: ['id', 'createdBy'] });
     if (!exam) {
       throw new HttpError(404, 'Exam paper not found');
+    }
+    if (access && !access.canAccessAll && exam.createdBy !== access.userId) {
+      throw new HttpError(403, 'Forbidden: you can only view exams created by yourself');
     }
 
     const { page, limit, offset } = normalizePagination(pageInput, limitInput);
@@ -172,8 +192,6 @@ export class ExamsService {
         items.push({
           questionId: link.questionId,
           displayOrder: link.displayOrder,
-          marks: link.marks !== null ? Number(link.marks) : null,
-          negativeMarks: link.negativeMarks !== null ? Number(link.negativeMarks) : null,
           question: mapQuestion(question),
         });
       }
@@ -186,15 +204,28 @@ export class ExamsService {
     };
   }
 
-  public async createExam(input: CreateExamPaperInput, userId: string): Promise<ExamPaperDto> {
+  public async createExam(
+    input: CreateExamPaperInput,
+    userId: string,
+    canPublishGlobally = true
+  ): Promise<ExamPaperDto> {
     if (!sequelize) {
       throw new HttpError(500, 'Database connection is not configured');
+    }
+
+    if (input.status === 'PUBLISHED' && !canPublishGlobally) {
+      throw new HttpError(
+        403,
+        'Forbidden: you can only save your exams as Draft, Self Published, or Archived'
+      );
     }
 
     const existingSlug = await ExamPaper.findOne({ where: { slug: input.slug }, paranoid: false });
     if (existingSlug) {
       throw new HttpError(409, 'An exam paper with this slug already exists');
     }
+
+    const isPublishedState = input.status === 'PUBLISHED' || input.status === 'SELF_PUBLISHED';
 
     const createdId = await sequelize.transaction(async (transaction) => {
       const exam = await ExamPaper.create(
@@ -203,34 +234,32 @@ export class ExamsService {
           durationMinutes: input.durationMinutes,
           totalMarks: String(input.totalMarks),
           passingMarks: String(input.passingMarks),
+          marksPerQuestion: String(input.marksPerQuestion),
           negativeMarking: input.negativeMarking,
+          negativeMarks: input.negativeMarking ? String(input.negativeMarks) : '0',
           status: input.status,
-          publishedAt: input.status === 'PUBLISHED' ? new Date() : null,
+          publishedAt: isPublishedState ? new Date() : null,
           createdBy: userId,
           updatedBy: userId,
         },
         { transaction }
       );
 
-      await ExamPaperTranslation.bulkCreate(
-        [
-          {
+      const translationRows = (['en', 'gu'] as const)
+        .map((lang) => {
+          const data = input.translations[lang];
+          if (!data?.title?.trim()) return null;
+          return {
             examPaperId: exam.id,
-            languageCode: 'en',
-            title: input.translations.en.title,
-            description: input.translations.en.description || null,
-            instructions: input.translations.en.instructions || null,
-          },
-          {
-            examPaperId: exam.id,
-            languageCode: 'gu',
-            title: input.translations.gu.title,
-            description: input.translations.gu.description || null,
-            instructions: input.translations.gu.instructions || null,
-          },
-        ],
-        { transaction }
-      );
+            languageCode: lang,
+            title: data.title.trim(),
+            description: data.description || null,
+            instructions: data.instructions || null,
+          };
+        })
+        .filter((row): row is NonNullable<typeof row> => row !== null);
+
+      await ExamPaperTranslation.bulkCreate(translationRows, { transaction });
 
       return exam.id;
     });
@@ -241,7 +270,8 @@ export class ExamsService {
   public async updateExam(
     id: string,
     input: UpdateExamPaperInput,
-    userId: string
+    userId: string,
+    canUpdateAll = true
   ): Promise<ExamPaperDto> {
     if (!sequelize) {
       throw new HttpError(500, 'Database connection is not configured');
@@ -251,6 +281,15 @@ export class ExamsService {
       const exam = await ExamPaper.findByPk(id, { transaction });
       if (!exam) {
         throw new HttpError(404, 'Exam paper not found');
+      }
+      if (!canUpdateAll && exam.createdBy !== userId) {
+        throw new HttpError(403, 'Forbidden: you can only edit exams created by yourself');
+      }
+      if (input.status === 'PUBLISHED' && !canUpdateAll && exam.status !== 'PUBLISHED') {
+        throw new HttpError(
+          403,
+          'Forbidden: you can only save your exams as Draft, Self Published, or Archived'
+        );
       }
 
       if (input.slug && input.slug !== exam.slug) {
@@ -266,7 +305,9 @@ export class ExamsService {
 
       const nextStatus = input.status ?? exam.status;
       const publishedAt =
-        nextStatus === 'PUBLISHED' ? exam.publishedAt ?? new Date() : exam.publishedAt;
+        nextStatus === 'PUBLISHED' || nextStatus === 'SELF_PUBLISHED'
+          ? exam.publishedAt ?? new Date()
+          : exam.publishedAt;
 
       await exam.update(
         {
@@ -275,7 +316,17 @@ export class ExamsService {
           totalMarks: input.totalMarks !== undefined ? String(input.totalMarks) : exam.totalMarks,
           passingMarks:
             input.passingMarks !== undefined ? String(input.passingMarks) : exam.passingMarks,
+          marksPerQuestion:
+            input.marksPerQuestion !== undefined
+              ? String(input.marksPerQuestion)
+              : exam.marksPerQuestion,
           negativeMarking: input.negativeMarking ?? exam.negativeMarking,
+          negativeMarks:
+            (input.negativeMarking ?? exam.negativeMarking)
+              ? input.negativeMarks !== undefined
+                ? String(input.negativeMarks)
+                : exam.negativeMarks
+              : '0',
           status: nextStatus,
           publishedAt,
           updatedBy: userId,
@@ -290,26 +341,30 @@ export class ExamsService {
             where: { examPaperId: exam.id, languageCode: lang },
             transaction,
           });
-          if (existing) {
-            await existing.update(
-              {
-                title: data.title,
-                description: data.description || null,
-                instructions: data.instructions || null,
-              },
-              { transaction }
-            );
-          } else {
-            await ExamPaperTranslation.create(
-              {
-                examPaperId: exam.id,
-                languageCode: lang,
-                title: data.title,
-                description: data.description || null,
-                instructions: data.instructions || null,
-              },
-              { transaction }
-            );
+          if (data?.title?.trim()) {
+            if (existing) {
+              await existing.update(
+                {
+                  title: data.title.trim(),
+                  description: data.description || null,
+                  instructions: data.instructions || null,
+                },
+                { transaction }
+              );
+            } else {
+              await ExamPaperTranslation.create(
+                {
+                  examPaperId: exam.id,
+                  languageCode: lang,
+                  title: data.title.trim(),
+                  description: data.description || null,
+                  instructions: data.instructions || null,
+                },
+                { transaction }
+              );
+            }
+          } else if (existing) {
+            await existing.destroy({ transaction });
           }
         }
       }
@@ -318,17 +373,24 @@ export class ExamsService {
     return this.getExamById(id);
   }
 
-  public async deleteExam(id: string): Promise<void> {
+  public async deleteExam(
+    id: string,
+    access?: { userId: string; canDeleteAll: boolean }
+  ): Promise<void> {
     const exam = await ExamPaper.findByPk(id);
     if (!exam) {
       throw new HttpError(404, 'Exam paper not found');
+    }
+    if (access && !access.canDeleteAll && exam.createdBy !== access.userId) {
+      throw new HttpError(403, 'Forbidden: you can only delete exams created by yourself');
     }
     await exam.destroy();
   }
 
   public async assignQuestions(
     examPaperId: string,
-    input: AssignQuestionsInput
+    input: AssignQuestionsInput,
+    access?: { userId: string; canUpdateAll: boolean }
   ): Promise<ExamPaperDto> {
     if (!sequelize) {
       throw new HttpError(500, 'Database connection is not configured');
@@ -338,6 +400,9 @@ export class ExamsService {
       const exam = await ExamPaper.findByPk(examPaperId, { transaction });
       if (!exam) {
         throw new HttpError(404, 'Exam paper not found');
+      }
+      if (access && !access.canUpdateAll && exam.createdBy !== access.userId) {
+        throw new HttpError(403, 'Forbidden: you can only modify exams created by yourself');
       }
 
       const existingLinks = await ExamPaperQuestion.findAll({
@@ -362,11 +427,6 @@ export class ExamsService {
             examPaperId,
             questionId: item.questionId,
             displayOrder: item.displayOrder ?? nextOrder++,
-            marks: item.marks !== undefined && item.marks !== null ? String(item.marks) : null,
-            negativeMarks:
-              item.negativeMarks !== undefined && item.negativeMarks !== null
-                ? String(item.negativeMarks)
-                : null,
           },
           { transaction }
         );
@@ -377,7 +437,18 @@ export class ExamsService {
     return this.getExamById(examPaperId);
   }
 
-  public async removeQuestion(examPaperId: string, questionId: string): Promise<ExamPaperDto> {
+  public async removeQuestion(
+    examPaperId: string,
+    questionId: string,
+    access?: { userId: string; canUpdateAll: boolean }
+  ): Promise<ExamPaperDto> {
+    const exam = await ExamPaper.findByPk(examPaperId, { attributes: ['id', 'createdBy'] });
+    if (!exam) {
+      throw new HttpError(404, 'Exam paper not found');
+    }
+    if (access && !access.canUpdateAll && exam.createdBy !== access.userId) {
+      throw new HttpError(403, 'Forbidden: you can only modify exams created by yourself');
+    }
     const deleted = await ExamPaperQuestion.destroy({
       where: { examPaperId, questionId },
     });

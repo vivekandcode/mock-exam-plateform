@@ -2,7 +2,7 @@ export type UserRole = 'ROOT' | 'ADMIN' | 'USER';
 
 export type SupportedLanguage = 'en' | 'gu';
 
-export type ExamStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type ExamStatus = 'DRAFT' | 'SELF_PUBLISHED' | 'PUBLISHED' | 'ARCHIVED';
 
 export type DifficultyLevel = 'EASY' | 'MEDIUM' | 'HARD';
 
@@ -75,8 +75,6 @@ export interface QuestionDto {
   subject: string | null;
   topic: string | null;
   difficulty: DifficultyLevel;
-  defaultMarks: number;
-  negativeMarks: number;
   imageUrl?: string | null;
   isActive: boolean;
   translations: QuestionTranslationDto[];
@@ -88,8 +86,6 @@ export interface QuestionDto {
 export interface ExamPaperQuestionDto {
   questionId: string;
   displayOrder: number;
-  marks: number | null;
-  negativeMarks: number | null;
   question: QuestionDto;
 }
 
@@ -99,9 +95,12 @@ export interface ExamPaperDto {
   durationMinutes: number;
   totalMarks: number;
   passingMarks: number;
+  marksPerQuestion: number;
   negativeMarking: boolean;
+  negativeMarks: number;
   status: ExamStatus;
   publishedAt: string | null;
+  createdBy?: string | null;
   translations: ExamPaperTranslationDto[];
   questionCount?: number;
   questions?: ExamPaperQuestionDto[];
@@ -128,7 +127,9 @@ export interface AvailableExamDto {
   durationMinutes: number;
   totalMarks: number;
   passingMarks: number;
+  marksPerQuestion: number;
   negativeMarking: boolean;
+  negativeMarks: number;
   translations: ExamPaperTranslationDto[];
   questionCount: number;
   ongoingAttempt: {
@@ -152,6 +153,8 @@ export interface AttemptOptionDto {
 export interface AttemptQuestionDto {
   questionId: string;
   displayOrder: number;
+  subject: string | null;
+  topic: string | null;
   marks: number;
   negativeMarks: number;
   imageUrl?: string | null;
@@ -184,7 +187,9 @@ export interface ExamAttemptSessionDto {
     durationMinutes: number;
     totalMarks: number;
     passingMarks: number;
+    marksPerQuestion: number;
     negativeMarking: boolean;
+    negativeMarks: number;
     translations: ExamPaperTranslationDto[];
   };
   questions: AttemptQuestionDto[];
@@ -213,6 +218,18 @@ export interface ExamResultDto {
     slug: string;
     translations: ExamPaperTranslationDto[];
   };
+}
+
+export interface ExamResultQuestionReviewDto {
+  questionId: string;
+  displayOrder: number;
+  subject: string | null;
+  topic: string | null;
+  selectedOptionId: string | null;
+  correctOptionId: string | null;
+  isCorrect: boolean | null;
+  translations: QuestionTranslationDto[];
+  options: QuestionOptionDto[];
 }
 
 export interface MyAttemptHistoryDto {

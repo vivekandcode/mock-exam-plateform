@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { MainLayout } from '../layouts/MainLayout';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { ExamWindowLayout } from '../layouts/ExamWindowLayout';
@@ -11,12 +11,18 @@ import { PermissionsPage } from '../pages/admin/PermissionsPage';
 import { UserDashboardPage } from '../pages/user/UserDashboardPage';
 import { ExamPapersPage } from '../pages/exams/ExamPapersPage';
 import { ExamPaperFormPage } from '../pages/exams/ExamPaperFormPage';
-import { MyExamsPage } from '../pages/exams/MyExamsPage';
+import { AvailableExamsPage } from '../pages/exams/AvailableExamsPage';
+import { MyAttemptsPage } from '../pages/exams/MyAttemptsPage';
 import { ExamRulesPage } from '../pages/exams/ExamRulesPage';
 import { LiveExamPage } from '../pages/exams/LiveExamPage';
 import { ExamResultPage } from '../pages/exams/ExamResultPage';
 import { QuestionsPage } from '../pages/questions/QuestionsPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
+
+function ExamResultRedirect() {
+  const { attemptId } = useParams<{ attemptId: string }>();
+  return <Navigate to={`/my-exams/attempts/${attemptId}/result`} replace />;
+}
 
 export function AppRoutes() {
   return (
@@ -51,13 +57,7 @@ export function AppRoutes() {
       />
       <Route
         path="/exam-session/attempt/:attemptId/result"
-        element={
-          <ProtectedRoute>
-            <ExamWindowLayout>
-              <ExamResultPage />
-            </ExamWindowLayout>
-          </ProtectedRoute>
-        }
+        element={<ExamResultRedirect />}
       />
 
       {/* Authenticated routes with sidebar */}
@@ -89,7 +89,10 @@ export function AppRoutes() {
         <Route path="/exams/new" element={<ExamPaperFormPage />} />
         <Route path="/exams/:id/edit" element={<ExamPaperFormPage />} />
         <Route path="/questions" element={<QuestionsPage />} />
-        <Route path="/my-exams" element={<MyExamsPage />} />
+        <Route path="/my-exams" element={<Navigate to="/my-exams/available" replace />} />
+        <Route path="/my-exams/available" element={<AvailableExamsPage />} />
+        <Route path="/my-exams/attempts" element={<MyAttemptsPage />} />
+        <Route path="/my-exams/attempts/:attemptId/result" element={<ExamResultPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
     </Routes>

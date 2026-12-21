@@ -2,6 +2,13 @@ packages:
   - "apps/*"
   - "packages/*"
 
+minimumReleaseAgeExclude:
+  - baseline-browser-mapping
+  - browserslist
+  - i18next
+  - magic-string
+
 allowBuilds:
   bcrypt: true
   esbuild: true
+  

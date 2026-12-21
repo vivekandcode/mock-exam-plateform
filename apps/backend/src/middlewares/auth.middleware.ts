@@ -139,3 +139,35 @@ export function requirePermission(...requiredPermissions: string[]) {
     next();
   };
 }
+
+export function requireAnyPermission(...requiredPermissions: string[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({
+        status: 'error',
+        message: 'Authentication required',
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+
+    if (req.user.role === 'ROOT') {
+      next();
+      return;
+    }
+
+    const userPermissions = new Set(req.user.permissions);
+    const hasAny = requiredPermissions.some((perm) => userPermissions.has(perm));
+
+    if (!hasAny) {
+      res.status(403).json({
+        status: 'error',
+        message: 'Forbidden: missing required permission',
+        timestamp: new Date().toISOString(),
+      });
+      return;
+    }
+
+    next();
+  };
+}

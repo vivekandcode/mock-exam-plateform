@@ -3,6 +3,7 @@ import type {
   AvailableExamDto,
   ExamAttemptSessionDto,
   ExamResultDto,
+  ExamResultQuestionReviewDto,
   MyAttemptHistoryDto,
   PaginatedResponse,
 } from '@mock-exam/shared-types';
@@ -75,5 +76,15 @@ export const attemptsService = {
     );
     if (!data.data) throw new Error(data.message);
     return data.data;
+  },
+
+  async getResultQuestions(
+    attemptId: string,
+    params?: { page?: number; limit?: number }
+  ): Promise<PaginatedResponse<ExamResultQuestionReviewDto>> {
+    const { data } = await apiClient.get<
+      ApiResponse<PaginatedResponse<ExamResultQuestionReviewDto>>
+    >(`/attempts/${attemptId}/result/questions`, { params });
+    return data.data ?? { items: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 1 } };
   },
 };
