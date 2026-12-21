@@ -35,6 +35,25 @@ export function LiveExamPage() {
   const autoSubmitTriggeredRef = useRef<boolean>(false);
 
   const lang = i18n.resolvedLanguage === 'gu' ? 'gu' : 'en';
+  const [questionLang, setQuestionLang] = useState<'en' | 'gu'>(lang);
+
+  const redirectToResult = useCallback(
+    (targetAttemptId: string) => {
+      const resultPath = `/my-exams/attempts/${targetAttemptId}/result`;
+      try {
+        if (window.opener && !window.opener.closed) {
+          window.opener.location.href = `${window.location.origin}${resultPath}`;
+          window.opener.focus();
+          window.close();
+          return;
+        }
+      } catch {
+        // Fallback to in-window navigation if opener cannot be accessed
+      }
+      navigate(resultPath, { replace: true });
+    },
+    [navigate]
+  );
 
   const handleFinalizeSubmit = useCallback(
     async (isAuto = false) => {
@@ -49,10 +68,10 @@ export function LiveExamPage() {
 
       try {
         await attemptsService.submitAttempt(attemptId);
-        navigate(`/exam-session/attempt/${attemptId}/result`, { replace: true });
+        redirectToResult(attemptId);
       } catch (err) {
         if (err instanceof AxiosError && err.response?.status === 409) {
-          navigate(`/exam-session/attempt/${attemptId}/result`, { replace: true });
+          redirectToResult(attemptId);
           return;
         }
         setError(t('errors.generic'));
@@ -60,7 +79,7 @@ export function LiveExamPage() {
         setAutoSubmitting(false);
       }
     },
-    [attemptId, navigate, t]
+    [attemptId, redirectToResult, t]
   );
 
   useEffect(() => {
@@ -74,7 +93,7 @@ export function LiveExamPage() {
 
         // If already submitted or expired, redirect straight to result page
         if (data.status !== 'IN_PROGRESS') {
-          navigate(`/exam-session/attempt/${data.id}/result`, { replace: true });
+          redirectToResult(data.id);
           return;
         }
 
@@ -116,7 +135,7 @@ export function LiveExamPage() {
     return () => {
       active = false;
     };
-  }, [attemptId, handleFinalizeSubmit, navigate, t]);
+  }, [attemptId, handleFinalizeSubmit, redirectToResult, t]);
 
   // Server-synchronized countdown timer
   useEffect(() => {
@@ -230,8 +249,17 @@ export function LiveExamPage() {
     session.examPaper.translations[0]?.title ??
     session.examPaper.slug;
 
+  const availableQuestionLangs = currentQuestion.translations
+    .filter((tr) => tr.questionText.trim().length > 0)
+    .map((tr) => tr.languageCode);
+
+  const effectiveQuestionLang = availableQuestionLangs.includes(questionLang)
+    ? questionLang
+    : (availableQuestionLangs[0] ?? lang);
+
   const qText =
-    currentQuestion.translations.find((tr) => tr.languageCode === lang)?.questionText ??
+    currentQuestion.translations.find((tr) => tr.languageCode === effectiveQuestionLang)
+      ?.questionText ??
     currentQuestion.translations[0]?.questionText ??
     '';
 
@@ -245,6 +273,20 @@ export function LiveExamPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="truncate text-base font-bold text-slate-900">{examTitle}</h1>
+            {(currentQuestion.subject || currentQuestion.topic) && (
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+                {currentQuestion.subject && (
+                  <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-medium text-indigo-700">
+                    {currentQuestion.subject}
+                  </span>
+                )}
+                {currentQuestion.topic && (
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
+                    {currentQuestion.topic}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-3">
@@ -257,7 +299,12 @@ export function LiveExamPage() {
             >
               {t('exams.timeRemaining')}: {formatTime(remainingSeconds)}
             </div>
-            <LanguageSelector id="live-exam-language-selector" />
+            <LanguageSelector
+              id="live-exam-language-selector"
+              allowedLanguages={availableQuestionLangs}
+              valueOverride={effectiveQuestionLang}
+              onChange={(next) => setQuestionLang(next === 'gu' ? 'gu' : 'en')}
+            />
             <button
               type="button"
               disabled={isLocked}
@@ -308,7 +355,8 @@ export function LiveExamPage() {
             <div className="mt-6 space-y-3">
               {currentQuestion.options.map((opt, idx) => {
                 const optText =
-                  opt.translations.find((tr) => tr.languageCode === lang)?.optionText ??
+                  opt.translations.find((tr) => tr.languageCode === effectiveQuestionLang)
+                    ?.optionText ??
                   opt.translations[0]?.optionText ??
                   '';
                 const isSelected = currentAnswer?.selectedOptionId === opt.id;
@@ -437,7 +485,7 @@ export function LiveExamPage() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
             <div className="grid grid-cols-5 gap-2">
               {session.questions.map((q, idx) => {
                 const ans = answersMap[q.questionId];

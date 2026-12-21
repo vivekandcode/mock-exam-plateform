@@ -12,7 +12,7 @@ import type { ExamPaperTranslation } from './examPaperTranslation.model.js';
 import type { Question } from './question.model.js';
 import type { User } from './user.model.js';
 
-export type ExamStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+export type ExamStatus = 'DRAFT' | 'SELF_PUBLISHED' | 'PUBLISHED' | 'ARCHIVED';
 
 export class ExamPaper extends Model<
   InferAttributes<ExamPaper>,
@@ -23,7 +23,9 @@ export class ExamPaper extends Model<
   declare durationMinutes: number;
   declare totalMarks: CreationOptional<string>;
   declare passingMarks: CreationOptional<string>;
+  declare marksPerQuestion: CreationOptional<string>;
   declare negativeMarking: CreationOptional<boolean>;
+  declare negativeMarks: CreationOptional<string>;
   declare status: CreationOptional<ExamStatus>;
   declare publishedAt: CreationOptional<Date | null>;
   declare createdBy: CreationOptional<ForeignKey<User['id']> | null>;
@@ -70,14 +72,26 @@ export function initExamPaperModel(sequelize: Sequelize): typeof ExamPaper {
         defaultValue: 0,
         field: 'passing_marks',
       },
+      marksPerQuestion: {
+        type: DataTypes.DECIMAL(6, 2),
+        allowNull: false,
+        defaultValue: 1,
+        field: 'marks_per_question',
+      },
       negativeMarking: {
         type: DataTypes.BOOLEAN,
         allowNull: false,
         defaultValue: false,
         field: 'negative_marking',
       },
+      negativeMarks: {
+        type: DataTypes.DECIMAL(6, 2),
+        allowNull: false,
+        defaultValue: 0,
+        field: 'negative_marks',
+      },
       status: {
-        type: DataTypes.ENUM('DRAFT', 'PUBLISHED', 'ARCHIVED'),
+        type: DataTypes.ENUM('DRAFT', 'SELF_PUBLISHED', 'PUBLISHED', 'ARCHIVED'),
         allowNull: false,
         defaultValue: 'DRAFT',
       },

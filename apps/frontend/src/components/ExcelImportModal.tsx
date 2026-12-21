@@ -15,16 +15,16 @@ const AI_CONVERSION_PROMPT = `You are converting multiple-choice exam questions 
 Read the attached/provided PDF file carefully and extract ALL multiple-choice questions from it.
 
 Output ONLY a CSV table (UTF-8) with these exact column headers in order:
-question_en,question_gu,option_a_en,option_a_gu,option_b_en,option_b_gu,option_c_en,option_c_gu,option_d_en,option_d_gu,correct_option,default_marks,negative_marks,difficulty,subject,topic,explanation_en,explanation_gu
+question_en,question_gu,option_a_en,option_a_gu,option_b_en,option_b_gu,option_c_en,option_c_gu,option_d_en,option_d_gu,correct_option,difficulty,subject,topic,explanation_en,explanation_gu
 
 Rules:
 1. Extract every MCQ from the entire provided PDF file without skipping any question.
-2. Every question MUST have both English (en) and Gujarati (gu) text. If the PDF is in only one language, accurately translate the missing language.
-3. Every question MUST have exactly 4 options (A, B, C, D) in both English and Gujarati.
-4. correct_option MUST be one of: A, B, C, or D (use the answer key from the PDF if available).
-5. default_marks defaults to 1; negative_marks defaults to 0.
+2. Check the actual language of each question and its options carefully, and place them in the matching language columns ONLY (English text in *_en columns; Gujarati text in *_gu columns).
+3. If a question is available in ONLY ONE language (either English or Gujarati), do NOT translate it or create a copy for the other language — leave the missing language's question and option columns empty.
+4. For every language that IS provided for a question, ALL 4 options (A, B, C, D) MUST be filled in that same language.
+5. correct_option MUST be one of: A, B, C, or D (use the answer key from the PDF if available).
 6. difficulty MUST be EASY, MEDIUM, or HARD.
-7. Fill subject, topic, explanation_en, and explanation_gu if available or inferable from the PDF; otherwise leave them empty.
+7. Fill subject, topic, explanation_en, and explanation_gu if available or inferable from the PDF (placing explanations in the matching language column); otherwise leave them empty.
 8. Wrap any field containing commas, quotes, or newlines in double quotes (escape internal quotes as "").
 9. Do NOT include any extra commentary or markdown outside the CSV output.`;
 

@@ -192,4 +192,30 @@ attemptsRouter.get(
   }
 );
 
+// Get paginated question-by-question review for a completed/expired attempt
+attemptsRouter.get(
+  '/:attemptId/result/questions',
+  requirePermission('results:read_own'),
+  async (req, res, next) => {
+    try {
+      const isAdminOrRoot = req.user!.role === 'ADMIN' || req.user!.role === 'ROOT';
+      const data = await attemptsService.getResultQuestions(
+        String(req.params.attemptId),
+        req.user!.id,
+        isAdminOrRoot,
+        req.query.page ? Number(req.query.page) : undefined,
+        req.query.limit ? Number(req.query.limit) : undefined
+      );
+      res.json({
+        status: 'success',
+        message: 'Result questions fetched successfully',
+        data,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export { attemptsRouter };

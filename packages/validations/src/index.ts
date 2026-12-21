@@ -9,7 +9,7 @@ export const healthCheckResponseSchema = z.object({
 export type HealthCheckResponse = z.infer<typeof healthCheckResponseSchema>;
 
 export const supportedLanguageSchema = z.enum(['en', 'gu']);
-export const examStatusSchema = z.enum(['DRAFT', 'PUBLISHED', 'ARCHIVED']);
+export const examStatusSchema = z.enum(['DRAFT', 'SELF_PUBLISHED', 'PUBLISHED', 'ARCHIVED']);
 export const difficultyLevelSchema = z.enum(['EASY', 'MEDIUM', 'HARD']);
 
 export const registerSchema = z
@@ -54,12 +54,22 @@ export type UpdateRolePermissionsInput = z.infer<typeof updateRolePermissionsSch
 // Exam Papers
 export const examPaperTranslationSchema = z.object({
   languageCode: supportedLanguageSchema,
-  title: z.string().trim().min(1, 'Title is required').max(255),
+  title: z.string().trim().max(255),
   description: z.string().trim().optional().nullable(),
   instructions: z.string().trim().optional().nullable(),
 });
 
-export const createExamPaperSchema = z.object({
+const examPaperTranslationsSchema = z
+  .object({
+    en: examPaperTranslationSchema.omit({ languageCode: true }).optional(),
+    gu: examPaperTranslationSchema.omit({ languageCode: true }).optional(),
+  })
+  .refine(
+    (translations) => Boolean(translations.en?.title?.trim() || translations.gu?.title?.trim()),
+    { message: 'Please provide exam details in at least one language (English or Gujarati).' }
+  );
+
+const baseExamPaperSchema = z.object({
   slug: z
     .string()
     .trim()
@@ -69,57 +79,97 @@ export const createExamPaperSchema = z.object({
   durationMinutes: z.coerce.number().int().min(1, 'Duration must be at least 1 minute'),
   totalMarks: z.coerce.number().min(0, 'Total marks cannot be negative'),
   passingMarks: z.coerce.number().min(0, 'Passing marks cannot be negative'),
+  marksPerQuestion: z.coerce.number().min(0, 'Marks per question cannot be negative').default(1),
   negativeMarking: z.boolean().default(false),
+  negativeMarks: z.coerce.number().min(0, 'Negative marks cannot be negative').default(0),
   status: examStatusSchema.default('DRAFT'),
-  translations: z
-    .object({
-      en: examPaperTranslationSchema.omit({ languageCode: true }),
-      gu: examPaperTranslationSchema.omit({ languageCode: true }),
-    }),
+  translations: examPaperTranslationsSchema,
 });
+
+export const createExamPaperSchema = baseExamPaperSchema;
 
 export type CreateExamPaperInput = z.infer<typeof createExamPaperSchema>;
 
-export const updateExamPaperSchema = createExamPaperSchema.partial();
+export const updateExamPaperSchema = baseExamPaperSchema.partial();
 export type UpdateExamPaperInput = z.infer<typeof updateExamPaperSchema>;
 
-// Questions (4 mandatory options, bilingual en/gu)
+// Questions (4 mandatory options, at least one language: en and/or gu)
 export const questionOptionInputSchema = z.object({
   isCorrect: z.boolean(),
   imageUrl: z.string().trim().optional().nullable(),
   translations: z.object({
-    en: z.string().trim().min(1, 'English option text is required'),
-    gu: z.string().trim().min(1, 'Gujarati option text is required'),
+    en: z.string().trim().optional().default(''),
+    gu: z.string().trim().optional().default(''),
   }),
 });
 
-export const createQuestionSchema = z.object({
-  subject: z.string().trim().max(100).optional().nullable(),
-  topic: z.string().trim().max(100).optional().nullable(),
-  difficulty: difficultyLevelSchema.default('MEDIUM'),
-  defaultMarks: z.coerce.number().min(0, 'Marks cannot be negative').default(1),
-  negativeMarks: z.coerce.number().min(0, 'Negative marks cannot be negative').default(0),
-  imageUrl: z.string().trim().optional().nullable(),
-  isActive: z.boolean().default(true),
-  examPaperId: z.string().uuid().optional().nullable(),
-  translations: z.object({
-    en: z.object({
-      questionText: z.string().trim().min(1, 'English question text is required'),
-      explanation: z.string().trim().optional().nullable(),
+export const createQuestionSchema = z
+  .object({
+    subject: z.string().trim().max(100).optional().nullable(),
+    topic: z.string().trim().max(100).optional().nullable(),
+    difficulty: difficultyLevelSchema.default('MEDIUM'),
+    imageUrl: z.string().trim().optional().nullable(),
+    isActive: z.boolean().default(true),
+    examPaperId: z.string().uuid().optional().nullable(),
+    translations: z.object({
+      en: z
+        .object({
+          questionText: z.string().trim().optional().default(''),
+          explanation: z.string().trim().optional().nullable(),
+        })
+        .optional(),
+      gu: z
+        .object({
+          questionText: z.string().trim().optional().default(''),
+          explanation: z.string().trim().optional().nullable(),
+        })
+        .optional(),
     }),
-    gu: z.object({
-      questionText: z.string().trim().min(1, 'Gujarati question text is required'),
-      explanation: z.string().trim().optional().nullable(),
-    }),
-  }),
-  options: z
-    .array(questionOptionInputSchema)
-    .length(4, 'Exactly 4 options are required')
-    .refine(
-      (options) => options.filter((o) => o.isCorrect).length === 1,
-      'Exactly one option must be marked as correct'
-    ),
-});
+    options: z
+      .array(questionOptionInputSchema)
+      .length(4, 'Exactly 4 options are required')
+      .refine(
+        (options) => options.filter((o) => o.isCorrect).length === 1,
+        'Exactly one option must be marked as correct'
+      ),
+  })
+  .superRefine((data, ctx) => {
+    const hasEn = Boolean(data.translations.en?.questionText?.trim());
+    const hasGu = Boolean(data.translations.gu?.questionText?.trim());
+
+    if (!hasEn && !hasGu) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: 'Please provide the question in at least one language (English or Gujarati).',
+        path: ['translations'],
+      });
+      return;
+    }
+
+    if (hasEn) {
+      data.options.forEach((opt, idx) => {
+        if (!opt.translations.en?.trim()) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `English text for option ${['A', 'B', 'C', 'D'][idx]} is required.`,
+            path: ['options', idx, 'translations', 'en'],
+          });
+        }
+      });
+    }
+
+    if (hasGu) {
+      data.options.forEach((opt, idx) => {
+        if (!opt.translations.gu?.trim()) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Gujarati text for option ${['A', 'B', 'C', 'D'][idx]} is required.`,
+            path: ['options', idx, 'translations', 'gu'],
+          });
+        }
+      });
+    }
+  });
 
 export type CreateQuestionInput = z.infer<typeof createQuestionSchema>;
 
@@ -132,8 +182,6 @@ export const assignQuestionsSchema = z.object({
       z.object({
         questionId: z.string().uuid(),
         displayOrder: z.coerce.number().int().min(1).optional(),
-        marks: z.coerce.number().min(0).optional().nullable(),
-        negativeMarks: z.coerce.number().min(0).optional().nullable(),
       })
     )
     .min(1, 'Select at least one question'),

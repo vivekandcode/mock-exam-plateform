@@ -122,7 +122,6 @@ export function SelectQuestionsModal({
                       <div className="mt-1 flex flex-wrap gap-2 text-xs text-slate-500">
                         {q.subject && <span>{q.subject}</span>}
                         <span>{q.difficulty}</span>
-                        <span>{q.defaultMarks} marks</span>
                       </div>
                     </div>
                   </label>

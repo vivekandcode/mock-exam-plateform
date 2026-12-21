@@ -1,7 +1,9 @@
+import { Op } from 'sequelize';
 import type {
   AvailableExamDto,
   ExamAttemptSessionDto,
   ExamResultDto,
+  ExamResultQuestionReviewDto,
   MyAttemptHistoryDto,
   PaginatedResponse,
 } from '@mock-exam/shared-types';
@@ -129,15 +131,16 @@ export class AttemptsService {
       let marksObtained = 0;
       let computedTotalMarks = 0;
 
+      const marksPerQuestion = Number(examPaper.marksPerQuestion);
+      const negativeMarksPerQuestion = examPaper.negativeMarking
+        ? Number(examPaper.negativeMarks)
+        : 0;
+
       for (const link of links) {
         const question = questionMap.get(link.questionId);
         if (!question) continue;
 
-        const qMarks = link.marks !== null ? Number(link.marks) : Number(question.defaultMarks);
-        const qNegMarks =
-          link.negativeMarks !== null ? Number(link.negativeMarks) : Number(question.negativeMarks);
-
-        computedTotalMarks += qMarks;
+        computedTotalMarks += marksPerQuestion;
 
         const answer = answerMap.get(link.questionId);
         if (!answer || !answer.selectedOptionId) {
@@ -151,11 +154,11 @@ export class AttemptsService {
 
         if (selectedOpt?.isCorrect) {
           correctCount++;
-          marksObtained += qMarks;
+          marksObtained += marksPerQuestion;
         } else {
           wrongCount++;
           if (examPaper.negativeMarking) {
-            marksObtained -= qNegMarks;
+            marksObtained -= negativeMarksPerQuestion;
           }
         }
       }
@@ -262,7 +265,12 @@ export class AttemptsService {
     const { page, limit, offset } = normalizePagination(filters.page, filters.limit);
 
     const exams = await ExamPaper.findAll({
-      where: { status: 'PUBLISHED' },
+      where: {
+        [Op.or]: [
+          { status: 'PUBLISHED' },
+          { status: 'SELF_PUBLISHED', createdBy: userId },
+        ],
+      },
       include: [{ model: ExamPaperTranslation, as: 'translations' }],
       order: [['published_at', 'DESC'], ['created_at', 'DESC']],
     });
@@ -306,7 +314,9 @@ export class AttemptsService {
         durationMinutes: exam.durationMinutes,
         totalMarks: Number(exam.totalMarks),
         passingMarks: Number(exam.passingMarks),
+        marksPerQuestion: Number(exam.marksPerQuestion),
         negativeMarking: exam.negativeMarking,
+        negativeMarks: Number(exam.negativeMarks),
         translations: (exam.translations ?? []).map((t) => ({
           languageCode: t.languageCode,
           title: t.title,
@@ -346,7 +356,13 @@ export class AttemptsService {
 
   public async getExamRules(examPaperId: string, userId: string): Promise<AvailableExamDto> {
     const exam = await ExamPaper.findOne({
-      where: { id: examPaperId, status: 'PUBLISHED' },
+      where: {
+        id: examPaperId,
+        [Op.or]: [
+          { status: 'PUBLISHED' },
+          { status: 'SELF_PUBLISHED', createdBy: userId },
+        ],
+      },
       include: [{ model: ExamPaperTranslation, as: 'translations' }],
     });
 
@@ -372,7 +388,9 @@ export class AttemptsService {
       durationMinutes: exam.durationMinutes,
       totalMarks: Number(exam.totalMarks),
       passingMarks: Number(exam.passingMarks),
+      marksPerQuestion: Number(exam.marksPerQuestion),
       negativeMarking: exam.negativeMarking,
+      negativeMarks: Number(exam.negativeMarks),
       translations: (exam.translations ?? []).map((t) => ({
         languageCode: t.languageCode,
         title: t.title,
@@ -474,7 +492,15 @@ export class AttemptsService {
     examPaperId: string,
     userId: string
   ): Promise<{ attemptId: string; resumed: boolean }> {
-    const exam = await ExamPaper.findOne({ where: { id: examPaperId, status: 'PUBLISHED' } });
+    const exam = await ExamPaper.findOne({
+      where: {
+        id: examPaperId,
+        [Op.or]: [
+          { status: 'PUBLISHED' },
+          { status: 'SELF_PUBLISHED', createdBy: userId },
+        ],
+      },
+    });
     if (!exam) {
       throw new HttpError(404, 'Published exam paper not found');
     }
@@ -560,6 +586,11 @@ export class AttemptsService {
       where: { attemptId: attempt.id },
     });
 
+    const marksPerQuestion = Number(attempt.examPaper.marksPerQuestion);
+    const negativeMarksPerQuestion = attempt.examPaper.negativeMarking
+      ? Number(attempt.examPaper.negativeMarks)
+      : 0;
+
     const sessionQuestions = links
       .map((link) => {
         const question = questionMap.get(link.questionId);
@@ -581,9 +612,10 @@ export class AttemptsService {
         return {
           questionId: link.questionId,
           displayOrder: link.displayOrder,
-          marks: link.marks !== null ? Number(link.marks) : Number(question.defaultMarks),
-          negativeMarks:
-            link.negativeMarks !== null ? Number(link.negativeMarks) : Number(question.negativeMarks),
+          subject: question.subject,
+          topic: question.topic,
+          marks: marksPerQuestion,
+          negativeMarks: negativeMarksPerQuestion,
           imageUrl: question.imageUrl,
           translations: (question.translations ?? []).map((t) => ({
             languageCode: t.languageCode,
@@ -609,7 +641,9 @@ export class AttemptsService {
         durationMinutes: attempt.examPaper.durationMinutes,
         totalMarks: Number(attempt.examPaper.totalMarks),
         passingMarks: Number(attempt.examPaper.passingMarks),
+        marksPerQuestion: Number(attempt.examPaper.marksPerQuestion),
         negativeMarking: attempt.examPaper.negativeMarking,
+        negativeMarks: Number(attempt.examPaper.negativeMarks),
         translations: (attempt.examPaper.translations ?? []).map((t) => ({
           languageCode: t.languageCode,
           title: t.title,
@@ -732,6 +766,110 @@ export class AttemptsService {
     }
 
     return this.getResultByAttemptId(attempt.id);
+  }
+
+  public async getResultQuestions(
+    attemptId: string,
+    userId: string,
+    isAdminOrRoot: boolean,
+    pageInput?: number,
+    limitInput?: number
+  ): Promise<PaginatedResponse<ExamResultQuestionReviewDto>> {
+    const attempt = await ExamAttempt.findByPk(attemptId);
+    if (!attempt) {
+      throw new HttpError(404, 'Exam attempt not found');
+    }
+    if (attempt.userId !== userId && !isAdminOrRoot) {
+      throw new HttpError(403, 'Forbidden: you cannot view another user’s result');
+    }
+    if (attempt.status === 'IN_PROGRESS') {
+      throw new HttpError(409, 'Exam attempt is still in progress');
+    }
+
+    const { page, limit, offset } = normalizePagination(pageInput, limitInput);
+
+    const { count: total, rows: links } = await ExamPaperQuestion.findAndCountAll({
+      where: { examPaperId: attempt.examPaperId },
+      order: [['display_order', 'ASC']],
+      limit,
+      offset,
+    });
+
+    const questionIds = links.map((l) => l.questionId);
+    const questions = questionIds.length
+      ? await Question.findAll({
+          where: { id: questionIds },
+          paranoid: false,
+          include: [
+            { model: QuestionTranslation, as: 'translations' },
+            {
+              model: QuestionOption,
+              as: 'options',
+              include: [{ model: QuestionOptionTranslation, as: 'translations' }],
+            },
+          ],
+        })
+      : [];
+
+    const answers = questionIds.length
+      ? await ExamAttemptAnswer.findAll({
+          where: { attemptId: attempt.id, questionId: questionIds },
+        })
+      : [];
+
+    const questionMap = new Map(questions.map((q) => [q.id, q]));
+    const answerMap = new Map(answers.map((a) => [a.questionId, a]));
+
+    const items: ExamResultQuestionReviewDto[] = [];
+    for (const link of links) {
+      const question = questionMap.get(link.questionId);
+      if (!question) continue;
+
+      const sortedOptions = (question.options ?? [])
+        .slice()
+        .sort((a, b) => a.displayOrder - b.displayOrder)
+        .map((opt) => ({
+          id: opt.id,
+          displayOrder: opt.displayOrder,
+          isCorrect: opt.isCorrect,
+          imageUrl: opt.imageUrl,
+          translations: (opt.translations ?? []).map((t) => ({
+            languageCode: t.languageCode,
+            optionText: t.optionText,
+            imageUrl: t.imageUrl,
+          })),
+        }));
+
+      const selectedOptionId = answerMap.get(link.questionId)?.selectedOptionId ?? null;
+      const correctOption = sortedOptions.find((o) => o.isCorrect) ?? null;
+      const isCorrect =
+        selectedOptionId === null
+          ? null
+          : correctOption !== null && selectedOptionId === correctOption.id;
+
+      items.push({
+        questionId: link.questionId,
+        displayOrder: link.displayOrder,
+        subject: question.subject,
+        topic: question.topic,
+        selectedOptionId,
+        correctOptionId: correctOption?.id ?? null,
+        isCorrect,
+        translations: (question.translations ?? []).map((t) => ({
+          languageCode: t.languageCode,
+          questionText: t.questionText,
+          explanation: t.explanation,
+          imageUrl: t.imageUrl,
+        })),
+        options: sortedOptions,
+      });
+    }
+
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    return {
+      items,
+      pagination: { page, limit, total, totalPages },
+    };
   }
 }
 

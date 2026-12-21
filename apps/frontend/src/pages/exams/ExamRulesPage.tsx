@@ -134,8 +134,11 @@ export function ExamRulesPage() {
               <li>{t('examSession.rule3')}</li>
               <li>{t('examSession.rule4')}</li>
               <li>
-                {exam.negativeMarking
-                  ? t('examSession.negativeMarkingYes')
+                {t('examSession.marksLabel', { marks: exam.marksPerQuestion })} per correct answer
+              </li>
+              <li>
+                {exam.negativeMarking && exam.negativeMarks > 0
+                  ? `${t('examSession.negativeMarkingYes')} (${t('examSession.negMarksLabel', { marks: exam.negativeMarks })})`
                   : t('examSession.negativeMarkingNo')}
               </li>
             </ul>

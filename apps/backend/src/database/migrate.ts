@@ -14,6 +14,8 @@ import * as createExamPaperQuestions from './migrations/20261220000011-create-ex
 import * as createExamAttempts from './migrations/20261220000012-create-exam-attempts.js';
 import * as createExamAttemptAnswers from './migrations/20261220000013-create-exam-attempt-answers.js';
 import * as createExamResults from './migrations/20261220000014-create-exam-results.js';
+import * as addExamMarkingFields from './migrations/20261221000015-add-exam-marking-fields.js';
+import * as addSelfPublishedAndOwnExamPermissions from './migrations/20261221000016-add-self-published-and-own-exam-permissions.js';
 
 interface Migration {
   name: string;
@@ -36,6 +38,11 @@ const migrations: Migration[] = [
   { name: '20261220000012-create-exam-attempts', ...createExamAttempts },
   { name: '20261220000013-create-exam-attempt-answers', ...createExamAttemptAnswers },
   { name: '20261220000014-create-exam-results', ...createExamResults },
+  { name: '20261221000015-add-exam-marking-fields', ...addExamMarkingFields },
+  {
+    name: '20261221000016-add-self-published-and-own-exam-permissions',
+    ...addSelfPublishedAndOwnExamPermissions,
+  },
 ];
 
 async function ensureMigrationsTable(): Promise<void> {

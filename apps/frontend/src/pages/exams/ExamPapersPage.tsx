@@ -8,16 +8,18 @@ import { Pagination } from '../../components/Pagination';
 
 export function ExamPapersPage() {
   const { t, i18n } = useTranslation();
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
-  const canCreate = hasPermission('exams:create');
-  const canUpdate = hasPermission('exams:update');
-  const canDelete = hasPermission('exams:delete');
+  const canCreate = hasPermission('exams:create') || hasPermission('exams:create_own');
+  const canUpdateGlobal = hasPermission('exams:update');
+  const canUpdateOwn = hasPermission('exams:update_own');
+  const canDeleteGlobal = hasPermission('exams:delete');
+  const canDeleteOwn = hasPermission('exams:delete_own');
 
   const { data, isLoading } = useQuery({
     queryKey: ['exams', search, status, page, limit],
@@ -83,6 +85,7 @@ export function ExamPapersPage() {
         >
           <option value="">All statuses</option>
           <option value="DRAFT">DRAFT</option>
+          <option value="SELF_PUBLISHED">SELF_PUBLISHED</option>
           <option value="PUBLISHED">PUBLISHED</option>
           <option value="ARCHIVED">ARCHIVED</option>
         </select>
@@ -113,6 +116,9 @@ export function ExamPapersPage() {
                     exam.translations.find((tr) => tr.languageCode === lang)?.title ??
                     exam.translations[0]?.title ??
                     exam.slug;
+                  const isOwner = Boolean(user && exam.createdBy && exam.createdBy === user.id);
+                  const canUpdateExam = canUpdateGlobal || (canUpdateOwn && isOwner);
+                  const canDeleteExam = canDeleteGlobal || (canDeleteOwn && isOwner);
                   return (
                     <tr key={exam.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3 font-medium text-slate-900">{title}</td>
@@ -122,9 +128,11 @@ export function ExamPapersPage() {
                           className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${
                             exam.status === 'PUBLISHED'
                               ? 'bg-emerald-50 text-emerald-700'
-                              : exam.status === 'ARCHIVED'
-                                ? 'bg-slate-100 text-slate-600'
-                                : 'bg-amber-50 text-amber-700'
+                              : exam.status === 'SELF_PUBLISHED'
+                                ? 'bg-indigo-50 text-indigo-700'
+                                : exam.status === 'ARCHIVED'
+                                  ? 'bg-slate-100 text-slate-600'
+                                  : 'bg-amber-50 text-amber-700'
                           }`}
                         >
                           {exam.status}
@@ -134,7 +142,7 @@ export function ExamPapersPage() {
                       <td className="px-4 py-3 text-slate-600">{exam.totalMarks}</td>
                       <td className="px-4 py-3 text-slate-600">{exam.questionCount ?? 0}</td>
                       <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                        {canUpdate && (
+                        {canUpdateExam && (
                           <Link
                             to={`/exams/${exam.id}/edit`}
                             className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
@@ -142,7 +150,7 @@ export function ExamPapersPage() {
                             {t('common.edit')}
                           </Link>
                         )}
-                        {canDelete && (
+                        {canDeleteExam && (
                           <button
                             type="button"
                             onClick={() => handleDelete(exam.id)}
