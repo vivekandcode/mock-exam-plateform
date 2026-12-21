@@ -1,4 +1,9 @@
-import type { ApiResponse, ExamPaperDto } from '@mock-exam/shared-types';
+import type {
+  ApiResponse,
+  ExamPaperDto,
+  ExamPaperQuestionDto,
+  PaginatedResponse,
+} from '@mock-exam/shared-types';
 import type {
   AssignQuestionsInput,
   CreateExamPaperInput,
@@ -7,15 +12,33 @@ import type {
 import { apiClient } from './api';
 
 export const examsService = {
-  async listExams(params?: { search?: string; status?: string }): Promise<ExamPaperDto[]> {
-    const { data } = await apiClient.get<ApiResponse<ExamPaperDto[]>>('/exams', { params });
-    return data.data ?? [];
+  async listExams(params?: {
+    search?: string;
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<ExamPaperDto>> {
+    const { data } = await apiClient.get<ApiResponse<PaginatedResponse<ExamPaperDto>>>('/exams', {
+      params,
+    });
+    return data.data ?? { items: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 1 } };
   },
 
   async getExam(id: string): Promise<ExamPaperDto> {
     const { data } = await apiClient.get<ApiResponse<ExamPaperDto>>(`/exams/${id}`);
     if (!data.data) throw new Error(data.message);
     return data.data;
+  },
+
+  async listExamQuestions(
+    id: string,
+    params?: { page?: number; limit?: number }
+  ): Promise<PaginatedResponse<ExamPaperQuestionDto>> {
+    const { data } = await apiClient.get<ApiResponse<PaginatedResponse<ExamPaperQuestionDto>>>(
+      `/exams/${id}/questions`,
+      { params }
+    );
+    return data.data ?? { items: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 1 } };
   },
 
   async createExam(payload: CreateExamPaperInput): Promise<ExamPaperDto> {

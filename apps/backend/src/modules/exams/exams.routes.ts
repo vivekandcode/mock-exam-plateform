@@ -13,14 +13,34 @@ examsRouter.use(authenticate);
 
 examsRouter.get('/', requirePermission('exams:read'), async (req, res, next) => {
   try {
-    const exams = await examsService.listExams({
+    const result = await examsService.listExams({
       search: typeof req.query.search === 'string' ? req.query.search : undefined,
       status: typeof req.query.status === 'string' ? req.query.status : undefined,
+      page: req.query.page ? Number(req.query.page) : undefined,
+      limit: req.query.limit ? Number(req.query.limit) : undefined,
     });
     res.json({
       status: 'success',
       message: 'Exam papers fetched successfully',
-      data: exams,
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+examsRouter.get('/:id/questions', requirePermission('exams:read'), async (req, res, next) => {
+  try {
+    const result = await examsService.listExamQuestions(
+      String(req.params.id),
+      req.query.page ? Number(req.query.page) : undefined,
+      req.query.limit ? Number(req.query.limit) : undefined
+    );
+    res.json({
+      status: 'success',
+      message: 'Exam questions fetched successfully',
+      data: result,
       timestamp: new Date().toISOString(),
     });
   } catch (error) {

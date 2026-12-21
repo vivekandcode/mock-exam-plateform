@@ -5,6 +5,7 @@ import { rolesRouter } from '../modules/roles/roles.routes.js';
 import { examsRouter } from '../modules/exams/exams.routes.js';
 import { questionsRouter } from '../modules/questions/questions.routes.js';
 import { importsRouter } from '../modules/imports/imports.routes.js';
+import { attemptsRouter } from '../modules/attempts/attempts.routes.js';
 
 const apiRouter = Router();
 
@@ -14,5 +15,6 @@ apiRouter.use('/roles', rolesRouter);
 apiRouter.use('/exams', examsRouter);
 apiRouter.use('/questions', questionsRouter);
 apiRouter.use('/imports', importsRouter);
+apiRouter.use('/attempts', attemptsRouter);
 
 export { apiRouter };

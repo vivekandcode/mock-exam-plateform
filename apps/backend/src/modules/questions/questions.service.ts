@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import type { QuestionDto } from '@mock-exam/shared-types';
+import type { PaginatedResponse, QuestionDto } from '@mock-exam/shared-types';
 import type { CreateQuestionInput, UpdateQuestionInput } from '@mock-exam/validations';
 import {
   ExamPaper,
@@ -72,7 +72,14 @@ export class QuestionsService {
     subject?: string;
     topic?: string;
     difficulty?: string;
-  }): Promise<QuestionDto[]> {
+    excludeExamId?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<QuestionDto>> {
+    const page = Math.max(1, Math.floor(Number(filters.page) || 1));
+    const limit = Math.min(100, Math.max(1, Math.floor(Number(filters.limit) || 10)));
+    const offset = (page - 1) * limit;
+
     const whereClause: Record<string, unknown> = {};
 
     if (filters.subject) {
@@ -85,25 +92,49 @@ export class QuestionsService {
       whereClause.difficulty = filters.difficulty;
     }
 
-    const questions = await Question.findAll({
+    if (filters.excludeExamId) {
+      const assigned = await ExamPaperQuestion.findAll({
+        where: { examPaperId: filters.excludeExamId },
+        attributes: ['questionId'],
+      });
+      if (assigned.length > 0) {
+        whereClause.id = { [Op.notIn]: assigned.map((a) => a.questionId) };
+      }
+    }
+
+    // When searching across translated text, fetch matching IDs then paginate
+    if (filters.search?.trim()) {
+      const q = filters.search.trim().toLowerCase();
+      const matchingTranslations = await QuestionTranslation.findAll({
+        where: {
+          questionText: { [Op.iLike]: `%${q}%` },
+        },
+        attributes: ['questionId'],
+      });
+      const matchedIds = new Set(matchingTranslations.map((t) => t.questionId));
+
+      whereClause[Op.or as unknown as string] = [
+        { subject: { [Op.iLike]: `%${q}%` } },
+        { topic: { [Op.iLike]: `%${q}%` } },
+        ...(matchedIds.size > 0 ? [{ id: { [Op.in]: Array.from(matchedIds) } }] : []),
+      ];
+    }
+
+    const { count: total, rows: questions } = await Question.findAndCountAll({
       where: whereClause,
       include: QUESTION_INCLUDE,
       order: [['created_at', 'DESC']],
+      distinct: true,
+      limit,
+      offset,
     });
 
-    const mapped = questions.map(mapQuestion);
+    const totalPages = Math.max(1, Math.ceil(total / limit));
 
-    if (filters.search?.trim()) {
-      const q = filters.search.trim().toLowerCase();
-      return mapped.filter(
-        (item) =>
-          item.subject?.toLowerCase().includes(q) ||
-          item.topic?.toLowerCase().includes(q) ||
-          item.translations.some((t) => t.questionText.toLowerCase().includes(q))
-      );
-    }
-
-    return mapped;
+    return {
+      items: questions.map(mapQuestion),
+      pagination: { page, limit, total, totalPages },
+    };
   }
 
   public async getQuestionById(id: string): Promise<QuestionDto> {

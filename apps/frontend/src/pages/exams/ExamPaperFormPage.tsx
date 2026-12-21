@@ -8,6 +8,7 @@ import { examsService } from '../../services/exams.service';
 import { QuestionFormModal } from '../../components/QuestionFormModal';
 import { SelectQuestionsModal } from '../../components/SelectQuestionsModal';
 import { ExcelImportModal } from '../../components/ExcelImportModal';
+import { Pagination } from '../../components/Pagination';
 import { useAuth } from '../../store/AuthContext';
 
 export function ExamPaperFormPage() {
@@ -43,10 +44,22 @@ export function ExamPaperFormPage() {
   const [showCreateQuestionModal, setShowCreateQuestionModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<QuestionDto | null>(null);
+  const [questionsPage, setQuestionsPage] = useState(1);
+  const [questionsLimit, setQuestionsLimit] = useState(10);
 
   const { data: exam, isLoading } = useQuery({
     queryKey: ['exam', id],
     queryFn: () => examsService.getExam(id!),
+    enabled: isEditing,
+  });
+
+  const { data: questionsData, isLoading: questionsLoading } = useQuery({
+    queryKey: ['exam-questions', id, questionsPage, questionsLimit],
+    queryFn: () =>
+      examsService.listExamQuestions(id!, {
+        page: questionsPage,
+        limit: questionsLimit,
+      }),
     enabled: isEditing,
   });
 
@@ -126,17 +139,20 @@ export function ExamPaperFormPage() {
       questions: questionIds.map((questionId) => ({ questionId })),
     });
     await queryClient.invalidateQueries({ queryKey: ['exam', id] });
+    await queryClient.invalidateQueries({ queryKey: ['exam-questions', id] });
   };
 
   const handleRemoveQuestion = async (questionId: string) => {
     if (!id) return;
     await examsService.removeQuestion(id, questionId);
     await queryClient.invalidateQueries({ queryKey: ['exam', id] });
+    await queryClient.invalidateQueries({ queryKey: ['exam-questions', id] });
   };
 
   const lang = i18n.resolvedLanguage === 'gu' ? 'gu' : 'en';
-  const assignedQuestions = exam?.questions ?? [];
-  const existingQuestionIds = new Set(assignedQuestions.map((item) => item.questionId));
+  const assignedQuestions = questionsData?.items ?? [];
+  const questionsPagination = questionsData?.pagination;
+  const totalAssignedCount = questionsPagination?.total ?? exam?.questionCount ?? 0;
 
   if (isEditing && isLoading) {
     return <p className="text-sm text-slate-500">{t('common.loading')}</p>;
@@ -347,10 +363,10 @@ export function ExamPaperFormPage() {
       </form>
 
       {/* Questions Assignment Section */}
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-xl border border-slate-200 bg-white shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-6 pb-4">
           <h2 className="text-lg font-bold text-slate-900">
-            {t('exams.assignedQuestions')} ({assignedQuestions.length})
+            {t('exams.assignedQuestions')} ({totalAssignedCount})
           </h2>
 
           {isEditing && (
@@ -388,11 +404,13 @@ export function ExamPaperFormPage() {
         </div>
 
         {!isEditing ? (
-          <p className="mt-4 text-sm text-slate-500">{t('exams.saveFirstHint')}</p>
+          <p className="px-6 pb-6 text-sm text-slate-500">{t('exams.saveFirstHint')}</p>
+        ) : questionsLoading ? (
+          <p className="px-6 pb-6 text-sm text-slate-500">{t('common.loading')}</p>
         ) : assignedQuestions.length === 0 ? (
-          <p className="mt-4 text-sm text-slate-500">{t('exams.noAssignedQuestions')}</p>
+          <p className="px-6 pb-6 text-sm text-slate-500">{t('exams.noAssignedQuestions')}</p>
         ) : (
-          <div className="mt-4 space-y-3">
+          <div className="space-y-3 px-6 pb-6">
             {assignedQuestions.map((item) => {
               const qText =
                 item.question.translations.find((tr) => tr.languageCode === lang)?.questionText ??
@@ -454,12 +472,22 @@ export function ExamPaperFormPage() {
             })}
           </div>
         )}
+        {isEditing && questionsPagination && (
+          <Pagination
+            pagination={questionsPagination}
+            onPageChange={setQuestionsPage}
+            onLimitChange={(nextLimit) => {
+              setQuestionsLimit(nextLimit);
+              setQuestionsPage(1);
+            }}
+          />
+        )}
       </div>
 
       <SelectQuestionsModal
         open={showSelectModal}
         onClose={() => setShowSelectModal(false)}
-        existingQuestionIds={existingQuestionIds}
+        examPaperId={id}
         onAssign={handleAssignQuestions}
       />
 
@@ -470,6 +498,7 @@ export function ExamPaperFormPage() {
         initialQuestion={editingQuestion}
         onSaved={() => {
           void queryClient.invalidateQueries({ queryKey: ['exam', id] });
+          void queryClient.invalidateQueries({ queryKey: ['exam-questions', id] });
           void queryClient.invalidateQueries({ queryKey: ['questions'] });
         }}
       />
@@ -480,6 +509,7 @@ export function ExamPaperFormPage() {
         examPaperId={id}
         onImported={() => {
           void queryClient.invalidateQueries({ queryKey: ['exam', id] });
+          void queryClient.invalidateQueries({ queryKey: ['exam-questions', id] });
           void queryClient.invalidateQueries({ queryKey: ['questions'] });
         }}
       />

@@ -1,4 +1,4 @@
-import type { ApiResponse, QuestionDto } from '@mock-exam/shared-types';
+import type { ApiResponse, PaginatedResponse, QuestionDto } from '@mock-exam/shared-types';
 import type { CreateQuestionInput, UpdateQuestionInput } from '@mock-exam/validations';
 import { apiClient } from './api';
 
@@ -8,9 +8,15 @@ export const questionsService = {
     subject?: string;
     topic?: string;
     difficulty?: string;
-  }): Promise<QuestionDto[]> {
-    const { data } = await apiClient.get<ApiResponse<QuestionDto[]>>('/questions', { params });
-    return data.data ?? [];
+    excludeExamId?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<QuestionDto>> {
+    const { data } = await apiClient.get<ApiResponse<PaginatedResponse<QuestionDto>>>(
+      '/questions',
+      { params }
+    );
+    return data.data ?? { items: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 1 } };
   },
 
   async getQuestion(id: string): Promise<QuestionDto> {

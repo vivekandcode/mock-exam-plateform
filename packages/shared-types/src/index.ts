@@ -6,6 +6,8 @@ export type ExamStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
 
 export type DifficultyLevel = 'EASY' | 'MEDIUM' | 'HARD';
 
+export type AttemptStatus = 'IN_PROGRESS' | 'SUBMITTED' | 'EXPIRED';
+
 export interface AuthUser {
   id: string;
   firstName: string;
@@ -117,6 +119,132 @@ export interface ImportQuestionsResultDto {
   importedCount: number;
   assignedCount: number;
   errors: ImportRowErrorDto[];
+}
+
+// Live Exam Taking & Attempts
+export interface AvailableExamDto {
+  id: string;
+  slug: string;
+  durationMinutes: number;
+  totalMarks: number;
+  passingMarks: number;
+  negativeMarking: boolean;
+  translations: ExamPaperTranslationDto[];
+  questionCount: number;
+  ongoingAttempt: {
+    id: string;
+    startedAt: string;
+    expiresAt: string;
+    status: AttemptStatus;
+  } | null;
+}
+
+export interface AttemptOptionDto {
+  id: string;
+  displayOrder: number;
+  translations: Array<{
+    languageCode: SupportedLanguage;
+    optionText: string;
+    imageUrl?: string | null;
+  }>;
+}
+
+export interface AttemptQuestionDto {
+  questionId: string;
+  displayOrder: number;
+  marks: number;
+  negativeMarks: number;
+  imageUrl?: string | null;
+  translations: Array<{
+    languageCode: SupportedLanguage;
+    questionText: string;
+    imageUrl?: string | null;
+  }>;
+  options: AttemptOptionDto[];
+}
+
+export interface AttemptAnswerDto {
+  questionId: string;
+  selectedOptionId: string | null;
+  isMarkedReview: boolean;
+  answeredAt: string | null;
+}
+
+export interface ExamAttemptSessionDto {
+  id: string;
+  examPaperId: string;
+  status: AttemptStatus;
+  startedAt: string;
+  expiresAt: string;
+  submittedAt: string | null;
+  serverNow: string;
+  examPaper: {
+    id: string;
+    slug: string;
+    durationMinutes: number;
+    totalMarks: number;
+    passingMarks: number;
+    negativeMarking: boolean;
+    translations: ExamPaperTranslationDto[];
+  };
+  questions: AttemptQuestionDto[];
+  answers: AttemptAnswerDto[];
+}
+
+export interface ExamResultDto {
+  id: string;
+  attemptId: string;
+  examPaperId: string;
+  attemptStatus: AttemptStatus;
+  startedAt: string;
+  submittedAt: string | null;
+  totalQuestions: number;
+  attemptedCount: number;
+  correctCount: number;
+  wrongCount: number;
+  unansweredCount: number;
+  marksObtained: number;
+  totalMarks: number;
+  percentage: number;
+  isPassed: boolean;
+  evaluatedAt: string;
+  examPaper: {
+    id: string;
+    slug: string;
+    translations: ExamPaperTranslationDto[];
+  };
+}
+
+export interface MyAttemptHistoryDto {
+  id: string;
+  examPaperId: string;
+  status: AttemptStatus;
+  startedAt: string;
+  expiresAt: string;
+  submittedAt: string | null;
+  examPaper: {
+    id: string;
+    slug: string;
+    translations: ExamPaperTranslationDto[];
+  };
+  result: {
+    marksObtained: number;
+    totalMarks: number;
+    percentage: number;
+    isPassed: boolean;
+  } | null;
+}
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  pagination: PaginationMeta;
 }
 
 export interface ApiResponse<T = unknown> {

@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { MainLayout } from '../layouts/MainLayout';
 import { DashboardLayout } from '../layouts/DashboardLayout';
+import { ExamWindowLayout } from '../layouts/ExamWindowLayout';
 import { ProtectedRoute } from '../components/ProtectedRoute';
 import { HomePage } from '../pages/HomePage';
 import { LoginPage } from '../pages/auth/LoginPage';
@@ -11,6 +12,9 @@ import { UserDashboardPage } from '../pages/user/UserDashboardPage';
 import { ExamPapersPage } from '../pages/exams/ExamPapersPage';
 import { ExamPaperFormPage } from '../pages/exams/ExamPaperFormPage';
 import { MyExamsPage } from '../pages/exams/MyExamsPage';
+import { ExamRulesPage } from '../pages/exams/ExamRulesPage';
+import { LiveExamPage } from '../pages/exams/LiveExamPage';
+import { ExamResultPage } from '../pages/exams/ExamResultPage';
 import { QuestionsPage } from '../pages/questions/QuestionsPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 
@@ -23,6 +27,38 @@ export function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
       </Route>
+
+      {/* Standalone distraction-free exam window (no sidebar, no scrollwheel) */}
+      <Route
+        path="/exam-session/:examPaperId"
+        element={
+          <ProtectedRoute>
+            <ExamWindowLayout>
+              <ExamRulesPage />
+            </ExamWindowLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/exam-session/attempt/:attemptId"
+        element={
+          <ProtectedRoute>
+            <ExamWindowLayout>
+              <LiveExamPage />
+            </ExamWindowLayout>
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/exam-session/attempt/:attemptId/result"
+        element={
+          <ProtectedRoute>
+            <ExamWindowLayout>
+              <ExamResultPage />
+            </ExamWindowLayout>
+          </ProtectedRoute>
+        }
+      />
 
       {/* Authenticated routes with sidebar */}
       <Route

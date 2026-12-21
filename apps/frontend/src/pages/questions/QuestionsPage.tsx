@@ -5,6 +5,7 @@ import type { QuestionDto } from '@mock-exam/shared-types';
 import { questionsService } from '../../services/questions.service';
 import { QuestionFormModal } from '../../components/QuestionFormModal';
 import { ExcelImportModal } from '../../components/ExcelImportModal';
+import { Pagination } from '../../components/Pagination';
 import { useAuth } from '../../store/AuthContext';
 
 export function QuestionsPage() {
@@ -14,6 +15,8 @@ export function QuestionsPage() {
 
   const [search, setSearch] = useState('');
   const [difficulty, setDifficulty] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [showFormModal, setShowFormModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState<QuestionDto | null>(null);
@@ -23,14 +26,19 @@ export function QuestionsPage() {
   const canDelete = hasPermission('questions:delete');
   const canImport = hasPermission('imports:execute');
 
-  const { data: questions = [], isLoading } = useQuery({
-    queryKey: ['questions', search, difficulty],
+  const { data, isLoading } = useQuery({
+    queryKey: ['questions', search, difficulty, page, limit],
     queryFn: () =>
       questionsService.listQuestions({
         search: search || undefined,
         difficulty: difficulty || undefined,
+        page,
+        limit,
       }),
   });
+
+  const questions = data?.items ?? [];
+  const pagination = data?.pagination;
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => questionsService.deleteQuestion(id),
@@ -77,13 +85,19 @@ export function QuestionsPage() {
         <input
           type="text"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
           placeholder={t('common.search')}
           className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
         />
         <select
           value={difficulty}
-          onChange={(e) => setDifficulty(e.target.value)}
+          onChange={(e) => {
+            setDifficulty(e.target.value);
+            setPage(1);
+          }}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
         >
           <option value="">All difficulties</option>
@@ -174,6 +188,19 @@ export function QuestionsPage() {
           })
         )}
       </div>
+
+      {pagination && (
+        <div className="rounded-xl border border-slate-200 bg-white shadow-xs">
+          <Pagination
+            pagination={pagination}
+            onPageChange={setPage}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+          />
+        </div>
+      )}
 
       <QuestionFormModal
         open={showFormModal}

@@ -140,3 +140,18 @@ export const assignQuestionsSchema = z.object({
 });
 
 export type AssignQuestionsInput = z.infer<typeof assignQuestionsSchema>;
+
+// Exam Attempts
+export const startAttemptSchema = z.object({
+  examPaperId: z.string().uuid('Invalid exam paper ID'),
+});
+
+export type StartAttemptInput = z.infer<typeof startAttemptSchema>;
+
+export const saveAttemptAnswerSchema = z.object({
+  questionId: z.string().uuid('Invalid question ID'),
+  selectedOptionId: z.string().uuid('Invalid option ID').nullable().optional(),
+  isMarkedReview: z.boolean().optional(),
+});
+
+export type SaveAttemptAnswerInput = z.infer<typeof saveAttemptAnswerSchema>;

@@ -4,7 +4,7 @@ import type { ApiResponse, AuthResponse } from '@mock-exam/shared-types';
 export const ACCESS_TOKEN_KEY = 'mock-exam-access-token';
 export const REFRESH_TOKEN_KEY = 'mock-exam-refresh-token';
 
-const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+const BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 export const apiClient = axios.create({
   baseURL: BASE_URL,

@@ -2,34 +2,45 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { questionsService } from '../services/questions.service';
+import { Pagination } from './Pagination';
 
 interface SelectQuestionsModalProps {
   open: boolean;
   onClose: () => void;
-  existingQuestionIds: Set<string>;
+  examPaperId?: string;
   onAssign: (questionIds: string[]) => Promise<void>;
 }
 
 export function SelectQuestionsModal({
   open,
   onClose,
-  existingQuestionIds,
+  examPaperId,
   onAssign,
 }: SelectQuestionsModalProps) {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [saving, setSaving] = useState(false);
 
-  const { data: questions = [], isLoading } = useQuery({
-    queryKey: ['questions', search],
-    queryFn: () => questionsService.listQuestions({ search: search || undefined }),
+  const { data, isLoading } = useQuery({
+    queryKey: ['questions', 'selectable', examPaperId, search, page, limit],
+    queryFn: () =>
+      questionsService.listQuestions({
+        search: search || undefined,
+        excludeExamId: examPaperId,
+        page,
+        limit,
+      }),
     enabled: open,
   });
 
   if (!open) return null;
 
   const lang = i18n.resolvedLanguage === 'gu' ? 'gu' : 'en';
+  const available = data?.items ?? [];
+  const pagination = data?.pagination;
 
   const toggle = (id: string) => {
     setSelected((prev) => {
@@ -52,8 +63,6 @@ export function SelectQuestionsModal({
     }
   };
 
-  const available = questions.filter((q) => !existingQuestionIds.has(q.id));
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
       <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-xl bg-white shadow-xl">
@@ -72,7 +81,10 @@ export function SelectQuestionsModal({
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
             placeholder={t('common.search')}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
           />
@@ -119,6 +131,17 @@ export function SelectQuestionsModal({
             </div>
           )}
         </div>
+
+        {pagination && (
+          <Pagination
+            pagination={pagination}
+            onPageChange={setPage}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+          />
+        )}
 
         <div className="flex items-center justify-between border-t border-slate-200 px-6 py-4">
           <span className="text-xs text-slate-500">{selected.size} selected</span>

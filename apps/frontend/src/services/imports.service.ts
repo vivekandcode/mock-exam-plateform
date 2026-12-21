@@ -43,7 +43,7 @@ export const importsService = {
       formData.append('examPaperId', examPaperId);
     }
 
-    const baseURL = (import.meta.env.VITE_API_URL || 'http://localhost:3000/api').replace(
+    const baseURL = (import.meta.env.VITE_API_URL || '/api').replace(
       /\/+$/,
       ''
     );

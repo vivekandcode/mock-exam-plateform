@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { examsService } from '../../services/exams.service';
 import { useAuth } from '../../store/AuthContext';
+import { Pagination } from '../../components/Pagination';
 
 export function ExamPapersPage() {
   const { t, i18n } = useTranslation();
@@ -11,19 +12,26 @@ export function ExamPapersPage() {
   const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
 
   const canCreate = hasPermission('exams:create');
   const canUpdate = hasPermission('exams:update');
   const canDelete = hasPermission('exams:delete');
 
-  const { data: exams = [], isLoading } = useQuery({
-    queryKey: ['exams', search, status],
+  const { data, isLoading } = useQuery({
+    queryKey: ['exams', search, status, page, limit],
     queryFn: () =>
       examsService.listExams({
         search: search || undefined,
         status: status || undefined,
+        page,
+        limit,
       }),
   });
+
+  const exams = data?.items ?? [];
+  const pagination = data?.pagination;
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => examsService.deleteExam(id),
@@ -58,13 +66,19 @@ export function ExamPapersPage() {
         <input
           type="text"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            setPage(1);
+          }}
           placeholder={t('common.search')}
           className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
         />
         <select
           value={status}
-          onChange={(e) => setStatus(e.target.value)}
+          onChange={(e) => {
+            setStatus(e.target.value);
+            setPage(1);
+          }}
           className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
         >
           <option value="">All statuses</option>
@@ -144,6 +158,16 @@ export function ExamPapersPage() {
               </tbody>
             </table>
           </div>
+        )}
+        {pagination && (
+          <Pagination
+            pagination={pagination}
+            onPageChange={setPage}
+            onLimitChange={(nextLimit) => {
+              setLimit(nextLimit);
+              setPage(1);
+            }}
+          />
         )}
       </div>
     </div>

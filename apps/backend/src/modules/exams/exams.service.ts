@@ -1,4 +1,8 @@
-import type { ExamPaperDto, ExamPaperQuestionDto } from '@mock-exam/shared-types';
+import type {
+  ExamPaperDto,
+  ExamPaperQuestionDto,
+  PaginatedResponse,
+} from '@mock-exam/shared-types';
 import type {
   AssignQuestionsInput,
   CreateExamPaperInput,
@@ -36,8 +40,25 @@ function mapExamPaper(exam: ExamPaper, questionCount?: number): ExamPaperDto {
   };
 }
 
+function normalizePagination(page?: number, limit?: number): { page: number; limit: number; offset: number } {
+  const safePage = Math.max(1, Math.floor(Number(page) || 1));
+  const safeLimit = Math.min(100, Math.max(1, Math.floor(Number(limit) || 10)));
+  return {
+    page: safePage,
+    limit: safeLimit,
+    offset: (safePage - 1) * safeLimit,
+  };
+}
+
 export class ExamsService {
-  public async listExams(filters: { search?: string; status?: string }): Promise<ExamPaperDto[]> {
+  public async listExams(filters: {
+    search?: string;
+    status?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<ExamPaperDto>> {
+    const { page, limit, offset } = normalizePagination(filters.page, filters.limit);
+
     const whereClause: Record<string, unknown> = {};
     if (filters.status && ['DRAFT', 'PUBLISHED', 'ARCHIVED'].includes(filters.status)) {
       whereClause.status = filters.status;
@@ -67,11 +88,11 @@ export class ExamsService {
       }
     }
 
-    const mapped = exams.map((exam) => mapExamPaper(exam, countsMap.get(exam.id) ?? 0));
+    let mapped = exams.map((exam) => mapExamPaper(exam, countsMap.get(exam.id) ?? 0));
 
     if (filters.search?.trim()) {
       const q = filters.search.trim().toLowerCase();
-      return mapped.filter(
+      mapped = mapped.filter(
         (exam) =>
           exam.slug.toLowerCase().includes(q) ||
           exam.translations.some(
@@ -82,7 +103,14 @@ export class ExamsService {
       );
     }
 
-    return mapped;
+    const total = mapped.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    const items = mapped.slice(offset, offset + limit);
+
+    return {
+      items,
+      pagination: { page, limit, total, totalPages },
+    };
   }
 
   public async getExamById(id: string): Promise<ExamPaperDto> {
@@ -98,9 +126,30 @@ export class ExamsService {
       throw new HttpError(404, 'Exam paper not found');
     }
 
-    const links = await ExamPaperQuestion.findAll({
+    const questionCount = await ExamPaperQuestion.count({
       where: { examPaperId: exam.id },
+    });
+
+    return mapExamPaper(exam, questionCount);
+  }
+
+  public async listExamQuestions(
+    examPaperId: string,
+    pageInput?: number,
+    limitInput?: number
+  ): Promise<PaginatedResponse<ExamPaperQuestionDto>> {
+    const exam = await ExamPaper.findByPk(examPaperId, { attributes: ['id'] });
+    if (!exam) {
+      throw new HttpError(404, 'Exam paper not found');
+    }
+
+    const { page, limit, offset } = normalizePagination(pageInput, limitInput);
+
+    const { count: total, rows: links } = await ExamPaperQuestion.findAndCountAll({
+      where: { examPaperId },
       order: [['display_order', 'ASC']],
+      limit,
+      offset,
     });
 
     const questionIds = links.map((l) => l.questionId);
@@ -116,11 +165,11 @@ export class ExamsService {
       }
     }
 
-    const assignedQuestions: ExamPaperQuestionDto[] = [];
+    const items: ExamPaperQuestionDto[] = [];
     for (const link of links) {
       const question = questionMap.get(link.questionId);
       if (question) {
-        assignedQuestions.push({
+        items.push({
           questionId: link.questionId,
           displayOrder: link.displayOrder,
           marks: link.marks !== null ? Number(link.marks) : null,
@@ -130,9 +179,10 @@ export class ExamsService {
       }
     }
 
+    const totalPages = Math.max(1, Math.ceil(total / limit));
     return {
-      ...mapExamPaper(exam, assignedQuestions.length),
-      questions: assignedQuestions,
+      items,
+      pagination: { page, limit, total, totalPages },
     };
   }
 
