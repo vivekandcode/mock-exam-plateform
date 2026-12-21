@@ -20,6 +20,7 @@ export function ExamPapersPage() {
   const canUpdateOwn = hasPermission('exams:update_own');
   const canDeleteGlobal = hasPermission('exams:delete');
   const canDeleteOwn = hasPermission('exams:delete_own');
+  const isAdminOrRoot = user?.role === 'ADMIN' || user?.role === 'ROOT';
 
   const { data, isLoading } = useQuery({
     queryKey: ['exams', search, status, page, limit],
@@ -53,7 +54,9 @@ export function ExamPapersPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-slate-900">{t('navigation.examPapers')}</h1>
+        <h1 className="text-2xl font-bold text-slate-900">
+          {isAdminOrRoot ? t('navigation.exams') : t('navigation.myExamPapers')}
+        </h1>
         {canCreate && (
           <Link
             to="/exams/new"
@@ -95,7 +98,9 @@ export function ExamPapersPage() {
         {isLoading ? (
           <p className="p-6 text-sm text-slate-500">{t('common.loading')}</p>
         ) : exams.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">{t('exams.noExamsAvailable')}</p>
+          <p className="p-6 text-sm text-slate-500">
+            {isAdminOrRoot ? t('exams.noExamsAvailable') : t('exams.noOwnExams')}
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">

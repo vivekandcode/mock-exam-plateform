@@ -8,6 +8,18 @@ import {
   ExamPaperTranslation,
 } from './examPaperTranslation.model.js';
 import { initExamResultModel, ExamResult } from './examResult.model.js';
+import { initNoticeModel, Notice } from './notice.model.js';
+import {
+  initNotificationModel,
+  Notification,
+  type NotificationType,
+} from './notification.model.js';
+import {
+  initFeedbackReportModel,
+  FeedbackReport,
+  type FeedbackReportType,
+  type FeedbackReportStatus,
+} from './feedbackReport.model.js';
 import { initPermissionModel, Permission } from './permission.model.js';
 import { initQuestionModel, Question, type DifficultyLevel } from './question.model.js';
 import { initQuestionOptionModel, QuestionOption } from './questionOption.model.js';
@@ -44,6 +56,13 @@ export function initModels(sequelize: Sequelize): void {
   initExamAttemptModel(sequelize);
   initExamAttemptAnswerModel(sequelize);
   initExamResultModel(sequelize);
+
+  // Notices & Notifications
+  initNoticeModel(sequelize);
+  initNotificationModel(sequelize);
+
+  // Feedback Reports (Bugs & Improvements)
+  initFeedbackReportModel(sequelize);
 
   // Role <-> User (1:N)
   Role.hasMany(User, { foreignKey: 'role_id', as: 'users', onDelete: 'RESTRICT' });
@@ -163,6 +182,22 @@ export function initModels(sequelize: Sequelize): void {
   });
   ExamResult.belongsTo(ExamPaper, { foreignKey: 'exam_paper_id', as: 'examPaper' });
 
+  // Notices & Notifications
+  User.hasMany(Notice, { foreignKey: 'created_by', as: 'notices', onDelete: 'SET NULL' });
+  Notice.belongsTo(User, { foreignKey: 'created_by', as: 'author' });
+
+  User.hasMany(Notification, { foreignKey: 'user_id', as: 'notifications', onDelete: 'CASCADE' });
+  Notification.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
+  // Feedback Reports
+  User.hasMany(FeedbackReport, {
+    foreignKey: 'user_id',
+    as: 'feedbackReports',
+    onDelete: 'CASCADE',
+  });
+  FeedbackReport.belongsTo(User, { foreignKey: 'user_id', as: 'reporter' });
+  FeedbackReport.belongsTo(User, { foreignKey: 'responded_by', as: 'responder' });
+
   initialized = true;
 }
 
@@ -181,5 +216,16 @@ export {
   ExamAttempt,
   ExamAttemptAnswer,
   ExamResult,
+  Notice,
+  Notification,
+  FeedbackReport,
 };
-export type { SupportedLanguage, ExamStatus, DifficultyLevel, AttemptStatus };
+export type {
+  SupportedLanguage,
+  ExamStatus,
+  DifficultyLevel,
+  AttemptStatus,
+  NotificationType,
+  FeedbackReportType,
+  FeedbackReportStatus,
+};

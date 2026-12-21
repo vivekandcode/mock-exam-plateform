@@ -17,6 +17,7 @@ import {
 } from '../../database/sequelize.js';
 import { HttpError } from '../../utils/httpError.js';
 import { QUESTION_INCLUDE, mapQuestion } from '../questions/questions.service.js';
+import { notificationsService } from '../notifications/notifications.service.js';
 
 function mapExamPaper(exam: ExamPaper, questionCount?: number): ExamPaperDto {
   return {
@@ -264,7 +265,20 @@ export class ExamsService {
       return exam.id;
     });
 
-    return this.getExamById(createdId);
+    const createdExam = await this.getExamById(createdId);
+    if (createdExam.status === 'PUBLISHED') {
+      const title =
+        createdExam.translations.find((tr) => tr.languageCode === 'en')?.title ??
+        createdExam.translations[0]?.title ??
+        createdExam.slug;
+      await notificationsService.notifyAllActiveUsers({
+        type: 'EXAM_PUBLISHED',
+        title: `New Exam Available: ${title}`,
+        message: `A new mock exam paper "${title}" is now published and ready to attempt.`,
+        link: '/my-exams/available',
+      });
+    }
+    return createdExam;
   }
 
   public async updateExam(
@@ -276,6 +290,8 @@ export class ExamsService {
     if (!sequelize) {
       throw new HttpError(500, 'Database connection is not configured');
     }
+
+    let becamePublished = false;
 
     await sequelize.transaction(async (transaction) => {
       const exam = await ExamPaper.findByPk(id, { transaction });
@@ -303,7 +319,9 @@ export class ExamsService {
         }
       }
 
+      const previousStatus = exam.status;
       const nextStatus = input.status ?? exam.status;
+      becamePublished = previousStatus !== 'PUBLISHED' && nextStatus === 'PUBLISHED';
       const publishedAt =
         nextStatus === 'PUBLISHED' || nextStatus === 'SELF_PUBLISHED'
           ? exam.publishedAt ?? new Date()
@@ -370,7 +388,20 @@ export class ExamsService {
       }
     });
 
-    return this.getExamById(id);
+    const updatedExam = await this.getExamById(id);
+    if (becamePublished) {
+      const title =
+        updatedExam.translations.find((tr) => tr.languageCode === 'en')?.title ??
+        updatedExam.translations[0]?.title ??
+        updatedExam.slug;
+      await notificationsService.notifyAllActiveUsers({
+        type: 'EXAM_PUBLISHED',
+        title: `New Exam Available: ${title}`,
+        message: `The mock exam paper "${title}" is now published and ready to attempt.`,
+        link: '/my-exams/available',
+      });
+    }
+    return updatedExam;
   }
 
   public async deleteExam(

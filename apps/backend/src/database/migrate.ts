@@ -16,6 +16,8 @@ import * as createExamAttemptAnswers from './migrations/20261220000013-create-ex
 import * as createExamResults from './migrations/20261220000014-create-exam-results.js';
 import * as addExamMarkingFields from './migrations/20261221000015-add-exam-marking-fields.js';
 import * as addSelfPublishedAndOwnExamPermissions from './migrations/20261221000016-add-self-published-and-own-exam-permissions.js';
+import * as createNoticesAndNotifications from './migrations/20261221000017-create-notices-and-notifications.js';
+import * as createFeedbackReports from './migrations/20261221000018-create-feedback-reports.js';
 
 interface Migration {
   name: string;
@@ -42,6 +44,14 @@ const migrations: Migration[] = [
   {
     name: '20261221000016-add-self-published-and-own-exam-permissions',
     ...addSelfPublishedAndOwnExamPermissions,
+  },
+  {
+    name: '20261221000017-create-notices-and-notifications',
+    ...createNoticesAndNotifications,
+  },
+  {
+    name: '20261221000018-create-feedback-reports',
+    ...createFeedbackReports,
   },
 ];
 

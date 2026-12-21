@@ -7,6 +7,10 @@ import { questionsRouter } from '../modules/questions/questions.routes.js';
 import { importsRouter } from '../modules/imports/imports.routes.js';
 import { attemptsRouter } from '../modules/attempts/attempts.routes.js';
 import { usersRouter } from '../modules/users/users.routes.js';
+import { noticesRouter } from '../modules/notices/notices.routes.js';
+import { notificationsRouter } from '../modules/notifications/notifications.routes.js';
+import { dashboardRouter } from '../modules/dashboard/dashboard.routes.js';
+import { reportsRouter } from '../modules/reports/reports.routes.js';
 
 const apiRouter = Router();
 
@@ -18,5 +22,9 @@ apiRouter.use('/questions', questionsRouter);
 apiRouter.use('/imports', importsRouter);
 apiRouter.use('/attempts', attemptsRouter);
 apiRouter.use('/users', usersRouter);
+apiRouter.use('/notices', noticesRouter);
+apiRouter.use('/notifications', notificationsRouter);
+apiRouter.use('/dashboard', dashboardRouter);
+apiRouter.use('/reports', reportsRouter);
 
 export { apiRouter };

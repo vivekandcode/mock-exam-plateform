@@ -22,6 +22,7 @@ import {
   sequelize,
 } from '../../database/sequelize.js';
 import { HttpError } from '../../utils/httpError.js';
+import { notificationsService } from '../notifications/notifications.service.js';
 
 function normalizePagination(page?: number, limit?: number) {
   const safePage = Math.max(1, Math.floor(Number(page) || 1));
@@ -65,6 +66,8 @@ export class AttemptsService {
     if (!sequelize) {
       throw new HttpError(500, 'Database connection is not configured');
     }
+
+    let justEvaluated = false;
 
     await sequelize.transaction(async (transaction) => {
       const attempt = await ExamAttempt.findByPk(attemptId, {
@@ -201,10 +204,32 @@ export class AttemptsService {
           },
           { transaction }
         );
+        justEvaluated = true;
       }
     });
 
-    return this.getResultByAttemptId(attemptId);
+    const result = await this.getResultByAttemptId(attemptId);
+
+    if (justEvaluated) {
+      const attemptRecord = await ExamAttempt.findByPk(attemptId, {
+        attributes: ['id', 'userId'],
+      });
+      if (attemptRecord) {
+        const examTitle =
+          result.examPaper.translations.find((tr) => tr.languageCode === 'en')?.title ??
+          result.examPaper.translations[0]?.title ??
+          result.examPaper.slug;
+        await notificationsService.notifyUser({
+          userId: attemptRecord.userId,
+          type: 'EXAM_COMPLETED',
+          title: `Exam Completed: ${examTitle}`,
+          message: `You scored ${result.marksObtained}/${result.totalMarks} (${result.percentage}%). Click to view your result.`,
+          link: `/my-exams/attempts/${attemptRecord.id}/result`,
+        });
+      }
+    }
+
+    return result;
   }
 
   private async getResultByAttemptId(attemptId: string): Promise<ExamResultDto> {

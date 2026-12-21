@@ -7,6 +7,8 @@ import { HomePage } from '../pages/HomePage';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
+import { AdminReportsPage } from '../pages/admin/AdminReportsPage';
+import { NoticesPage } from '../pages/admin/NoticesPage';
 import { PermissionsPage } from '../pages/admin/PermissionsPage';
 import { UserDashboardPage } from '../pages/user/UserDashboardPage';
 import { ExamPapersPage } from '../pages/exams/ExamPapersPage';
@@ -18,6 +20,7 @@ import { LiveExamPage } from '../pages/exams/LiveExamPage';
 import { ExamResultPage } from '../pages/exams/ExamResultPage';
 import { QuestionsPage } from '../pages/questions/QuestionsPage';
 import { UsersPage } from '../pages/users/UsersPage';
+import { MyReportsPage } from '../pages/reports/MyReportsPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 
 function ExamResultRedirect() {
@@ -78,6 +81,22 @@ export function AppRoutes() {
           }
         />
         <Route
+          path="/admin/notices"
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <NoticesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/reports"
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <AdminReportsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/admin/permissions"
           element={
             <ProtectedRoute allowedRoles={['ADMIN']}>
@@ -95,6 +114,7 @@ export function AppRoutes() {
         <Route path="/my-exams/available" element={<AvailableExamsPage />} />
         <Route path="/my-exams/attempts" element={<MyAttemptsPage />} />
         <Route path="/my-exams/attempts/:attemptId/result" element={<ExamResultPage />} />
+        <Route path="/reports" element={<MyReportsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
       </Route>
     </Routes>

@@ -1,8 +1,19 @@
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useAuth } from '../store/AuthContext';
 
 export function HomePage() {
   const { t } = useTranslation();
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) {
+    return null;
+  }
+
+  if (user) {
+    const target = user.role === 'ADMIN' || user.role === 'ROOT' ? '/admin' : '/dashboard';
+    return <Navigate to={target} replace />;
+  }
 
   return (
     <div className="mx-auto max-w-3xl py-12 text-center">

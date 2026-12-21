@@ -285,3 +285,77 @@ export interface ApiResponse<T = unknown> {
   data?: T;
   timestamp: string;
 }
+
+export type NotificationType = 'EXAM_PUBLISHED' | 'EXAM_COMPLETED' | 'NOTICE' | 'SYSTEM';
+
+export interface NoticeDto {
+  id: string;
+  title: string;
+  content: string;
+  isActive: boolean;
+  isPinned: boolean;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NotificationDto {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  link: string | null;
+  isRead: boolean;
+  createdAt: string;
+}
+
+export interface NotificationsListResponseDto {
+  items: NotificationDto[];
+  unreadCount: number;
+  pagination: PaginationMeta;
+}
+
+export interface DashboardSummaryDto {
+  availableExamsCount: number;
+  myAttemptsCount: number;
+  completedAttemptsCount: number;
+  unreadNotificationsCount: number;
+  totalUsersCount?: number;
+  totalExamsCount?: number;
+  totalQuestionsCount?: number;
+  notices: NoticeDto[];
+  recentNotifications: NotificationDto[];
+}
+
+export type FeedbackReportType = 'BUG' | 'IMPROVEMENT';
+export type FeedbackReportStatus =
+  | 'NOT_REVIEWED'
+  | 'IN_PROGRESS'
+  | 'CONSIDERED_FOR_FUTURE'
+  | 'REJECTED';
+
+export interface FeedbackReportDto {
+  id: string;
+  userId: string;
+  type: FeedbackReportType;
+  title: string;
+  description: string;
+  status: FeedbackReportStatus;
+  adminResponse: string | null;
+  respondedBy: string | null;
+  respondedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  reporter?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+  };
+  responder?: {
+    id: string;
+    firstName: string;
+    lastName: string;
+  } | null;
+}

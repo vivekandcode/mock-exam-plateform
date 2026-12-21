@@ -16,9 +16,18 @@ function hasGlobalPerm(req: Express.Request, permission: string): boolean {
   return req.user.role === 'ROOT' || req.user.permissions.includes(permission);
 }
 
+function canManageAllExamPapers(req: Express.Request): boolean {
+  if (!req.user) return false;
+  return (
+    req.user.role === 'ROOT' ||
+    req.user.role === 'ADMIN' ||
+    req.user.permissions.includes('exams:update')
+  );
+}
+
 examsRouter.get('/', requireAnyPermission('exams:read', 'exams:read_own'), async (req, res, next) => {
   try {
-    const canReadAll = hasGlobalPerm(req, 'exams:read');
+    const canReadAll = canManageAllExamPapers(req);
     const result = await examsService.listExams({
       search: typeof req.query.search === 'string' ? req.query.search : undefined,
       status: typeof req.query.status === 'string' ? req.query.status : undefined,
@@ -42,7 +51,7 @@ examsRouter.get(
   requireAnyPermission('exams:read', 'exams:read_own'),
   async (req, res, next) => {
     try {
-      const canAccessAll = hasGlobalPerm(req, 'exams:read');
+      const canAccessAll = canManageAllExamPapers(req);
       const result = await examsService.listExamQuestions(
         String(req.params.id),
         req.query.page ? Number(req.query.page) : undefined,
@@ -66,7 +75,7 @@ examsRouter.get(
   requireAnyPermission('exams:read', 'exams:read_own'),
   async (req, res, next) => {
     try {
-      const canAccessAll = hasGlobalPerm(req, 'exams:read');
+      const canAccessAll = canManageAllExamPapers(req);
       const exam = await examsService.getExamById(String(req.params.id), {
         userId: req.user!.id,
         canAccessAll,

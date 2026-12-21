@@ -215,3 +215,41 @@ export const saveAttemptAnswerSchema = z.object({
 });
 
 export type SaveAttemptAnswerInput = z.infer<typeof saveAttemptAnswerSchema>;
+
+// Notices
+export const createNoticeSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(200),
+  content: z.string().trim().min(1, 'Content is required').max(5000),
+  isActive: z.boolean().default(true),
+  isPinned: z.boolean().default(false),
+  notifyUsers: z.boolean().optional().default(true),
+});
+
+export type CreateNoticeInput = z.infer<typeof createNoticeSchema>;
+
+export const updateNoticeSchema = createNoticeSchema.partial();
+export type UpdateNoticeInput = z.infer<typeof updateNoticeSchema>;
+
+// Feedback Reports (Bug Reports & Improvements)
+export const feedbackReportTypeSchema = z.enum(['BUG', 'IMPROVEMENT']);
+export const feedbackReportStatusSchema = z.enum([
+  'NOT_REVIEWED',
+  'IN_PROGRESS',
+  'CONSIDERED_FOR_FUTURE',
+  'REJECTED',
+]);
+
+export const createFeedbackReportSchema = z.object({
+  type: feedbackReportTypeSchema,
+  title: z.string().trim().min(1, 'Title is required').max(200),
+  description: z.string().trim().min(1, 'Description is required').max(5000),
+});
+
+export type CreateFeedbackReportInput = z.infer<typeof createFeedbackReportSchema>;
+
+export const updateFeedbackReportSchema = z.object({
+  status: feedbackReportStatusSchema.optional(),
+  adminResponse: z.string().trim().max(5000).nullable().optional(),
+});
+
+export type UpdateFeedbackReportInput = z.infer<typeof updateFeedbackReportSchema>;

@@ -34,6 +34,16 @@ const PERMISSIONS = [
   { name: 'attempts:create', module: 'attempts', description: 'Start and submit exam attempts' },
   { name: 'results:read_own', module: 'results', description: 'View own exam results' },
   { name: 'results:read_all', module: 'results', description: 'View all users exam results and analytics' },
+  {
+    name: 'notices:manage',
+    module: 'notices',
+    description: 'Create, edit, and delete notice board announcements',
+  },
+  {
+    name: 'reports:manage',
+    module: 'reports',
+    description: 'View, update status, and respond to bug reports and improvements',
+  },
 ] as const;
 
 const USER_PERMISSIONS = new Set([

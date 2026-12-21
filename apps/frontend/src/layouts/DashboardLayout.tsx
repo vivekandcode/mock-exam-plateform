@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelector } from '../components/LanguageSelector';
+import { NotificationBell } from '../components/NotificationBell';
 import { useAuth } from '../store/AuthContext';
 
 interface NavItem {
@@ -32,17 +33,13 @@ export function DashboardLayout() {
   }, [t]);
 
   const canAccess = (perm?: string) => !perm || hasPermission(perm);
+  const isAdminOrRoot = user?.role === 'ADMIN' || user?.role === 'ROOT';
 
   const navItems: NavItem[] = [
     {
-      to: user?.role === 'ADMIN' || user?.role === 'ROOT' ? '/admin' : '/dashboard',
+      to: isAdminOrRoot ? '/admin' : '/dashboard',
       label: t('navigation.dashboard'),
       show: true,
-    },
-    {
-      to: '/exams',
-      label: t('navigation.examPapers'),
-      show: hasPermission('exams:read') || hasPermission('exams:read_own'),
     },
     {
       to: '/questions',
@@ -65,9 +62,29 @@ export function DashboardLayout() {
       ],
     },
     {
+      to: '/exams',
+      label: isAdminOrRoot ? t('navigation.exams') : t('navigation.myExamPapers'),
+      show: hasPermission('exams:read') || hasPermission('exams:read_own'),
+    },
+    {
       to: '/users',
       label: t('navigation.users'),
       show: canAccess('users:read'),
+    },
+    {
+      to: '/admin/notices',
+      label: t('navigation.notices'),
+      show: canAccess('notices:manage'),
+    },
+    {
+      to: '/admin/reports',
+      label: t('navigation.manageReports'),
+      show: canAccess('reports:manage'),
+    },
+    {
+      to: '/reports',
+      label: t('navigation.reports'),
+      show: true,
     },
     {
       to: '/admin/permissions',
@@ -221,6 +238,7 @@ export function DashboardLayout() {
           </button>
           <div className="flex-1" />
           <div className="flex items-center gap-3">
+            <NotificationBell />
             <LanguageSelector id="dashboard-language-selector" />
             <button
               type="button"
