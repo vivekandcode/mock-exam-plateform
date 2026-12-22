@@ -67,6 +67,11 @@ export function DashboardLayout() {
       show: hasPermission('exams:read') || hasPermission('exams:read_own'),
     },
     {
+      to: '/admin/deleted-exams',
+      label: t('navigation.deletedExams'),
+      show: isAdminOrRoot,
+    },
+    {
       to: '/users',
       label: t('navigation.users'),
       show: canAccess('users:read'),

@@ -8,6 +8,7 @@ import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminReportsPage } from '../pages/admin/AdminReportsPage';
+import { DeletedExamsPage } from '../pages/admin/DeletedExamsPage';
 import { NoticesPage } from '../pages/admin/NoticesPage';
 import { PermissionsPage } from '../pages/admin/PermissionsPage';
 import { UserDashboardPage } from '../pages/user/UserDashboardPage';
@@ -19,6 +20,7 @@ import { ExamRulesPage } from '../pages/exams/ExamRulesPage';
 import { LiveExamPage } from '../pages/exams/LiveExamPage';
 import { ExamResultPage } from '../pages/exams/ExamResultPage';
 import { QuestionsPage } from '../pages/questions/QuestionsPage';
+import { PdfImportPage } from '../pages/questions/PdfImportPage';
 import { UsersPage } from '../pages/users/UsersPage';
 import { MyReportsPage } from '../pages/reports/MyReportsPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
@@ -104,11 +106,20 @@ export function AppRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/admin/deleted-exams"
+          element={
+            <ProtectedRoute allowedRoles={['ADMIN']}>
+              <DeletedExamsPage />
+            </ProtectedRoute>
+          }
+        />
         <Route path="/dashboard" element={<UserDashboardPage />} />
         <Route path="/exams" element={<ExamPapersPage />} />
         <Route path="/exams/new" element={<ExamPaperFormPage />} />
         <Route path="/exams/:id/edit" element={<ExamPaperFormPage />} />
         <Route path="/questions" element={<QuestionsPage />} />
+        <Route path="/questions/import-pdf" element={<PdfImportPage />} />
         <Route path="/users" element={<UsersPage />} />
         <Route path="/my-exams" element={<Navigate to="/my-exams/available" replace />} />
         <Route path="/my-exams/available" element={<AvailableExamsPage />} />

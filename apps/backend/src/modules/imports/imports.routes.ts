@@ -123,4 +123,43 @@ importsRouter.post(
   }
 );
 
+importsRouter.post(
+  '/questions-json',
+  requirePermission('imports:execute'),
+  async (req, res, next) => {
+    try {
+      const questions = Array.isArray(req.body?.questions) ? req.body.questions : [];
+      const examPaperId =
+        typeof req.body?.examPaperId === 'string' && req.body.examPaperId.trim()
+          ? req.body.examPaperId.trim()
+          : undefined;
+
+      const result = await importsService.importQuestionsJson(
+        questions,
+        req.user!.id,
+        examPaperId
+      );
+
+      if (result.errors.length > 0) {
+        res.status(400).json({
+          status: 'error',
+          message: `Import rejected due to validation errors in ${result.errors.length} question(s)`,
+          data: result,
+          timestamp: new Date().toISOString(),
+        });
+        return;
+      }
+
+      res.status(201).json({
+        status: 'success',
+        message: `Successfully imported ${result.importedCount} question(s)`,
+        data: result,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
 export { importsRouter };

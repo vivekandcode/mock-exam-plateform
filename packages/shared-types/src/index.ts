@@ -121,6 +121,15 @@ export interface ExamPaperDto {
   questions?: ExamPaperQuestionDto[];
   createdAt?: string;
   updatedAt?: string;
+  deletedAt?: string | null;
+}
+
+export interface PermanentDeleteExamResultDto {
+  deletedQuestionsCount: number;
+  preservedSharedQuestionsCount: number;
+  deletedResultsCount: number;
+  deletedAttemptsCount: number;
+  deletedImagesCount: number;
 }
 
 export interface ImportRowErrorDto {

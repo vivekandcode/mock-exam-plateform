@@ -4,7 +4,11 @@ import {
   createExamPaperSchema,
   updateExamPaperSchema,
 } from '@mock-exam/validations';
-import { authenticate, requireAnyPermission } from '../../middlewares/auth.middleware.js';
+import {
+  authenticate,
+  requireAnyPermission,
+  requireRole,
+} from '../../middlewares/auth.middleware.js';
 import { examsService } from './exams.service.js';
 
 const examsRouter = Router();
@@ -39,6 +43,38 @@ examsRouter.get('/', requireAnyPermission('exams:read', 'exams:read_own'), async
       status: 'success',
       message: 'Exam papers fetched successfully',
       data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+examsRouter.get('/deleted', requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const result = await examsService.listDeletedExams({
+      search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      page: req.query.page ? Number(req.query.page) : undefined,
+      limit: req.query.limit ? Number(req.query.limit) : undefined,
+    });
+    res.json({
+      status: 'success',
+      message: 'Deleted exam papers fetched successfully',
+      data: result,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+examsRouter.delete('/:id/permanent', requireRole('ADMIN'), async (req, res, next) => {
+  try {
+    const data = await examsService.permanentDeleteExam(String(req.params.id));
+    res.json({
+      status: 'success',
+      message: 'Exam paper permanently deleted',
+      data,
       timestamp: new Date().toISOString(),
     });
   } catch (error) {

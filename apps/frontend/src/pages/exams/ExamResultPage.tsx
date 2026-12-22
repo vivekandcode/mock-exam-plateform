@@ -141,6 +141,12 @@ export function ExamResultPage() {
                 opt.translations[0]?.optionText ??
                 '';
 
+              const getOptionImage = (opt: (typeof item.options)[number]) =>
+                opt.translations.find((tr) => tr.languageCode === qLang)?.imageUrl ??
+                opt.translations[0]?.imageUrl ??
+                opt.imageUrl ??
+                null;
+
               const selectedOpt = selectedOptIdx >= 0 ? item.options[selectedOptIdx] : null;
               const correctOpt = correctOptIdx >= 0 ? item.options[correctOptIdx] : null;
 
@@ -177,9 +183,20 @@ export function ExamResultPage() {
                     </span>
                   </div>
 
-                  <p className="text-sm font-medium leading-relaxed text-slate-900">
-                    {qTranslation?.questionText ?? ''}
-                  </p>
+                  {qTranslation?.questionText &&
+                    qTranslation.questionText !== '(Image question)' && (
+                      <p className="text-sm font-medium leading-relaxed text-slate-900">
+                        {qTranslation.questionText}
+                      </p>
+                    )}
+
+                  {qTranslation?.imageUrl && (
+                    <img
+                      src={qTranslation.imageUrl}
+                      alt={`Question ${item.displayOrder}`}
+                      className="max-h-64 max-w-full rounded-lg border border-slate-200 bg-white object-contain p-1"
+                    />
+                  )}
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div
@@ -194,10 +211,25 @@ export function ExamResultPage() {
                       <div className="font-semibold uppercase tracking-wide opacity-75">
                         Your Answer
                       </div>
-                      <div className="mt-1 text-sm font-medium">
-                        {selectedOpt
-                          ? `${OPTION_LABELS[selectedOptIdx]}. ${getOptionText(selectedOpt)}`
-                          : t('examSession.notAnswered')}
+                      <div className="mt-1 space-y-1.5 text-sm font-medium">
+                        {selectedOpt ? (
+                          <>
+                            {getOptionText(selectedOpt) !== '(Image option)' && (
+                              <div>
+                                {OPTION_LABELS[selectedOptIdx]}. {getOptionText(selectedOpt)}
+                              </div>
+                            )}
+                            {getOptionImage(selectedOpt) && (
+                              <img
+                                src={getOptionImage(selectedOpt)!}
+                                alt={`Your option ${OPTION_LABELS[selectedOptIdx]}`}
+                                className="max-h-24 max-w-full rounded border border-slate-200 bg-white object-contain p-0.5"
+                              />
+                            )}
+                          </>
+                        ) : (
+                          t('examSession.notAnswered')
+                        )}
                       </div>
                     </div>
 
@@ -205,10 +237,25 @@ export function ExamResultPage() {
                       <div className="font-semibold uppercase tracking-wide opacity-75">
                         Correct Answer
                       </div>
-                      <div className="mt-1 text-sm font-medium">
-                        {correctOpt
-                          ? `${OPTION_LABELS[correctOptIdx]}. ${getOptionText(correctOpt)}`
-                          : '—'}
+                      <div className="mt-1 space-y-1.5 text-sm font-medium">
+                        {correctOpt ? (
+                          <>
+                            {getOptionText(correctOpt) !== '(Image option)' && (
+                              <div>
+                                {OPTION_LABELS[correctOptIdx]}. {getOptionText(correctOpt)}
+                              </div>
+                            )}
+                            {getOptionImage(correctOpt) && (
+                              <img
+                                src={getOptionImage(correctOpt)!}
+                                alt={`Correct option ${OPTION_LABELS[correctOptIdx]}`}
+                                className="max-h-24 max-w-full rounded border border-emerald-200 bg-white object-contain p-0.5"
+                              />
+                            )}
+                          </>
+                        ) : (
+                          '—'
+                        )}
                       </div>
                     </div>
                   </div>

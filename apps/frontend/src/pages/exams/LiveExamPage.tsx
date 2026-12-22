@@ -257,11 +257,11 @@ export function LiveExamPage() {
     ? questionLang
     : (availableQuestionLangs[0] ?? lang);
 
-  const qText =
-    currentQuestion.translations.find((tr) => tr.languageCode === effectiveQuestionLang)
-      ?.questionText ??
-    currentQuestion.translations[0]?.questionText ??
-    '';
+  const qTranslation =
+    currentQuestion.translations.find((tr) => tr.languageCode === effectiveQuestionLang) ??
+    currentQuestion.translations[0];
+  const qText = qTranslation?.questionText ?? '';
+  const qImageUrl = qTranslation?.imageUrl ?? currentQuestion.imageUrl ?? null;
 
   const isLowTime = remainingSeconds <= 300; // last 5 minutes
   const isLocked = submitting || autoSubmitting;
@@ -347,18 +347,25 @@ export function LiveExamPage() {
               </div>
             </div>
 
-            <div className="mt-5 text-base font-medium leading-relaxed text-slate-900">
-              {qText}
+            <div className="mt-5 space-y-3 text-base font-medium leading-relaxed text-slate-900">
+              {qText && qText !== '(Image question)' && <div>{qText}</div>}
+              {qImageUrl && (
+                <img
+                  src={qImageUrl}
+                  alt="Question"
+                  className="max-h-80 max-w-full rounded-lg border border-slate-200 bg-white object-contain p-1"
+                />
+              )}
             </div>
 
             {/* Options */}
             <div className="mt-6 space-y-3">
               {currentQuestion.options.map((opt, idx) => {
-                const optText =
-                  opt.translations.find((tr) => tr.languageCode === effectiveQuestionLang)
-                    ?.optionText ??
-                  opt.translations[0]?.optionText ??
-                  '';
+                const optTranslation =
+                  opt.translations.find((tr) => tr.languageCode === effectiveQuestionLang) ??
+                  opt.translations[0];
+                const optText = optTranslation?.optionText ?? '';
+                const optImageUrl = optTranslation?.imageUrl ?? null;
                 const isSelected = currentAnswer?.selectedOptionId === opt.id;
 
                 return (
@@ -386,7 +393,16 @@ export function LiveExamPage() {
                     >
                       {OPTION_LABELS[idx] ?? idx + 1}
                     </span>
-                    <span className="pt-0.5">{optText}</span>
+                    <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+                      {optText && optText !== '(Image option)' && <div>{optText}</div>}
+                      {optImageUrl && (
+                        <img
+                          src={optImageUrl}
+                          alt={`Option ${OPTION_LABELS[idx] ?? idx + 1}`}
+                          className="max-h-32 max-w-full rounded border border-slate-200 bg-white object-contain p-0.5"
+                        />
+                      )}
+                    </div>
                   </button>
                 );
               })}

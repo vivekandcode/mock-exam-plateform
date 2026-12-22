@@ -14,6 +14,7 @@ import {
   sequelize,
 } from '../../database/sequelize.js';
 import { HttpError } from '../../utils/httpError.js';
+import { isCloudinaryConfigured, resolveImageForStorage } from '../../utils/cloudinary.js';
 
 export const TEMPLATE_HEADERS = [
   'question_en',
@@ -403,6 +404,234 @@ export class ImportsService {
     return {
       totalRows: total,
       importedCount: parsedRows.length,
+      assignedCount,
+      errors: [],
+    };
+  }
+
+  public async importQuestionsJson(
+    items: Array<{
+      questionTextEn?: string;
+      questionTextGu?: string;
+      questionImageUrlEn?: string | null;
+      questionImageUrlGu?: string | null;
+      options: Array<{
+        textEn?: string;
+        textGu?: string;
+        imageUrlEn?: string | null;
+        imageUrlGu?: string | null;
+        isCorrect: boolean;
+      }>;
+      difficulty?: DifficultyLevel;
+      subject?: string | null;
+      topic?: string | null;
+    }>,
+    userId: string,
+    examPaperId?: string
+  ): Promise<ImportQuestionsResultDto> {
+    if (!sequelize) {
+      throw new HttpError(500, 'Database connection is not configured');
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      throw new HttpError(400, 'Provide at least one question to import');
+    }
+
+    const errors: ImportRowErrorDto[] = [];
+    items.forEach((item, idx) => {
+      const rowErrors: string[] = [];
+      const hasEnQ = Boolean(item.questionTextEn?.trim() || item.questionImageUrlEn);
+      const hasGuQ = Boolean(item.questionTextGu?.trim() || item.questionImageUrlGu);
+      if (!hasEnQ && !hasGuQ) {
+        rowErrors.push('Question must have English or Gujarati text/image');
+      }
+      if (!Array.isArray(item.options) || item.options.length !== 4) {
+        rowErrors.push('Exactly 4 options are required');
+      } else {
+        const correctCount = item.options.filter((o) => o.isCorrect).length;
+        if (correctCount !== 1) {
+          rowErrors.push('Exactly one correct option must be selected');
+        }
+        item.options.forEach((o, oIdx) => {
+          const hasAny = Boolean(
+            o.textEn?.trim() || o.textGu?.trim() || o.imageUrlEn || o.imageUrlGu
+          );
+          if (!hasAny) {
+            rowErrors.push(`Option ${['A', 'B', 'C', 'D'][oIdx]} is empty`);
+          }
+        });
+      }
+      if (rowErrors.length > 0) {
+        errors.push({ row: idx + 1, errors: rowErrors });
+      }
+    });
+
+    if (errors.length > 0) {
+      return {
+        totalRows: items.length,
+        importedCount: 0,
+        assignedCount: 0,
+        errors,
+      };
+    }
+
+    // Upload any base64 data URL images to Cloudinary when configured (before DB transaction)
+    const normalizedItems = await Promise.all(
+      items.map(async (item) => {
+        if (!isCloudinaryConfigured()) return item;
+        const [questionImageUrlEn, questionImageUrlGu, options] = await Promise.all([
+          resolveImageForStorage(item.questionImageUrlEn, 'questions'),
+          resolveImageForStorage(item.questionImageUrlGu, 'questions'),
+          Promise.all(
+            item.options.map(async (opt) => {
+              const [imageUrlEn, imageUrlGu] = await Promise.all([
+                resolveImageForStorage(opt.imageUrlEn, 'options'),
+                resolveImageForStorage(opt.imageUrlGu, 'options'),
+              ]);
+              return { ...opt, imageUrlEn, imageUrlGu };
+            })
+          ),
+        ]);
+        return {
+          ...item,
+          questionImageUrlEn,
+          questionImageUrlGu,
+          options,
+        };
+      })
+    );
+
+    let assignedCount = 0;
+
+    await sequelize.transaction(async (transaction) => {
+      let nextOrder = 1;
+      if (examPaperId) {
+        const exam = await ExamPaper.findByPk(examPaperId, { transaction });
+        if (!exam) {
+          throw new HttpError(404, 'Exam paper not found');
+        }
+        const maxOrder = (await ExamPaperQuestion.max('displayOrder', {
+          where: { examPaperId },
+          transaction,
+        })) as number | null;
+        nextOrder = (maxOrder ?? 0) + 1;
+      }
+
+      const createdQuestions = await Question.bulkCreate(
+        normalizedItems.map((item) => ({
+          subject: item.subject?.trim() || null,
+          topic: item.topic?.trim() || null,
+          difficulty: item.difficulty ?? 'MEDIUM',
+          imageUrl: item.questionImageUrlEn ?? item.questionImageUrlGu ?? null,
+          isActive: true,
+          createdBy: userId,
+          updatedBy: userId,
+        })),
+        { returning: true, transaction }
+      );
+
+      const qTranslationsPayload: Array<{
+        questionId: string;
+        languageCode: 'en' | 'gu';
+        questionText: string;
+        explanation: string | null;
+        imageUrl: string | null;
+      }> = [];
+
+      createdQuestions.forEach((q, idx) => {
+        const item = normalizedItems[idx]!;
+        if (item.questionTextEn?.trim() || item.questionImageUrlEn) {
+          qTranslationsPayload.push({
+            questionId: q.id,
+            languageCode: 'en',
+            questionText: item.questionTextEn?.trim() || '(Image question)',
+            explanation: null,
+            imageUrl: item.questionImageUrlEn ?? null,
+          });
+        }
+        if (item.questionTextGu?.trim() || item.questionImageUrlGu) {
+          qTranslationsPayload.push({
+            questionId: q.id,
+            languageCode: 'gu',
+            questionText: item.questionTextGu?.trim() || '(Image question)',
+            explanation: null,
+            imageUrl: item.questionImageUrlGu ?? null,
+          });
+        }
+      });
+
+      if (qTranslationsPayload.length > 0) {
+        await QuestionTranslation.bulkCreate(qTranslationsPayload, { transaction });
+      }
+
+      const optionsPayload = createdQuestions.flatMap((q, qIdx) => {
+        const item = normalizedItems[qIdx]!;
+        return item.options.map((opt, oIdx) => ({
+          questionId: q.id,
+          displayOrder: oIdx + 1,
+          isCorrect: opt.isCorrect,
+          imageUrl: opt.imageUrlEn ?? opt.imageUrlGu ?? null,
+        }));
+      });
+
+      const createdOptions = await QuestionOption.bulkCreate(optionsPayload, {
+        returning: true,
+        transaction,
+      });
+
+      const optTranslationsPayload: Array<{
+        optionId: string;
+        languageCode: 'en' | 'gu';
+        optionText: string;
+        imageUrl: string | null;
+      }> = [];
+
+      createdOptions.forEach((option, idx) => {
+        const qIdx = Math.floor(idx / 4);
+        const oIdx = idx % 4;
+        const item = normalizedItems[qIdx]!;
+        const opt = item.options[oIdx]!;
+        const hasEnQ = Boolean(item.questionTextEn?.trim() || item.questionImageUrlEn);
+        const hasGuQ = Boolean(item.questionTextGu?.trim() || item.questionImageUrlGu);
+
+        if (hasEnQ && (opt.textEn?.trim() || opt.imageUrlEn)) {
+          optTranslationsPayload.push({
+            optionId: option.id,
+            languageCode: 'en',
+            optionText: opt.textEn?.trim() || '(Image option)',
+            imageUrl: opt.imageUrlEn ?? null,
+          });
+        }
+        if (hasGuQ && (opt.textGu?.trim() || opt.imageUrlGu)) {
+          optTranslationsPayload.push({
+            optionId: option.id,
+            languageCode: 'gu',
+            optionText: opt.textGu?.trim() || '(Image option)',
+            imageUrl: opt.imageUrlGu ?? null,
+          });
+        }
+      });
+
+      if (optTranslationsPayload.length > 0) {
+        await QuestionOptionTranslation.bulkCreate(optTranslationsPayload, { transaction });
+      }
+
+      if (examPaperId) {
+        await ExamPaperQuestion.bulkCreate(
+          createdQuestions.map((q) => ({
+            examPaperId,
+            questionId: q.id,
+            displayOrder: nextOrder++,
+          })),
+          { transaction }
+        );
+        assignedCount = createdQuestions.length;
+      }
+    });
+
+    return {
+      totalRows: items.length,
+      importedCount: items.length,
       assignedCount,
       errors: [],
     };

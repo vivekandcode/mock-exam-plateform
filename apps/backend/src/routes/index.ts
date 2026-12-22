@@ -11,6 +11,7 @@ import { noticesRouter } from '../modules/notices/notices.routes.js';
 import { notificationsRouter } from '../modules/notifications/notifications.routes.js';
 import { dashboardRouter } from '../modules/dashboard/dashboard.routes.js';
 import { reportsRouter } from '../modules/reports/reports.routes.js';
+import { uploadsRouter } from '../modules/uploads/uploads.routes.js';
 
 const apiRouter = Router();
 
@@ -26,5 +27,6 @@ apiRouter.use('/notices', noticesRouter);
 apiRouter.use('/notifications', notificationsRouter);
 apiRouter.use('/dashboard', dashboardRouter);
 apiRouter.use('/reports', reportsRouter);
+apiRouter.use('/uploads', uploadsRouter);
 
 export { apiRouter };

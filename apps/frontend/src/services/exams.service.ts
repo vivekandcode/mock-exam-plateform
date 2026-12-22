@@ -3,6 +3,7 @@ import type {
   ExamPaperDto,
   ExamPaperQuestionDto,
   PaginatedResponse,
+  PermanentDeleteExamResultDto,
 } from '@mock-exam/shared-types';
 import type {
   AssignQuestionsInput,
@@ -55,6 +56,26 @@ export const examsService = {
 
   async deleteExam(id: string): Promise<void> {
     await apiClient.delete(`/exams/${id}`);
+  },
+
+  async listDeletedExams(params?: {
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<ExamPaperDto>> {
+    const { data } = await apiClient.get<ApiResponse<PaginatedResponse<ExamPaperDto>>>(
+      '/exams/deleted',
+      { params }
+    );
+    return data.data ?? { items: [], pagination: { page: 1, limit: 10, total: 0, totalPages: 1 } };
+  },
+
+  async permanentDeleteExam(id: string): Promise<PermanentDeleteExamResultDto> {
+    const { data } = await apiClient.delete<ApiResponse<PermanentDeleteExamResultDto>>(
+      `/exams/${id}/permanent`
+    );
+    if (!data.data) throw new Error(data.message);
+    return data.data;
   },
 
   async assignQuestions(id: string, payload: AssignQuestionsInput): Promise<ExamPaperDto> {

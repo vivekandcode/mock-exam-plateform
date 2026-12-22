@@ -1,5 +1,26 @@
-import type { ImportQuestionsResultDto } from '@mock-exam/shared-types';
+import type {
+  ApiResponse,
+  DifficultyLevel,
+  ImportQuestionsResultDto,
+} from '@mock-exam/shared-types';
 import { ACCESS_TOKEN_KEY, apiClient, refreshAccessToken } from './api';
+
+export interface ImportJsonQuestionItem {
+  questionTextEn?: string;
+  questionTextGu?: string;
+  questionImageUrlEn?: string | null;
+  questionImageUrlGu?: string | null;
+  options: Array<{
+    textEn?: string;
+    textGu?: string;
+    imageUrlEn?: string | null;
+    imageUrlGu?: string | null;
+    isCorrect: boolean;
+  }>;
+  difficulty?: DifficultyLevel;
+  subject?: string | null;
+  topic?: string | null;
+}
 
 export interface ImportProgressUpdate {
   stage: string;
@@ -125,5 +146,20 @@ export const importsService = {
     }
 
     return finalResult;
+  },
+
+  async importQuestionsJson(
+    questions: ImportJsonQuestionItem[],
+    examPaperId?: string
+  ): Promise<ImportQuestionsResultDto> {
+    const { data } = await apiClient.post<ApiResponse<ImportQuestionsResultDto>>(
+      '/imports/questions-json',
+      {
+        questions,
+        examPaperId: examPaperId || undefined,
+      }
+    );
+    if (!data.data) throw new ImportApiError(data.message);
+    return data.data;
   },
 };

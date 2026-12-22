@@ -444,13 +444,21 @@ export function ExamPaperFormPage() {
                 </button>
               )}
               {canImport && (
-                <button
-                  type="button"
-                  onClick={() => setShowImportModal(true)}
-                  className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                >
-                  {t('exams.importExcel')}
-                </button>
+                <>
+                  <Link
+                    to={`/questions/import-pdf?examPaperId=${id}`}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    {t('pdfImport.button')}
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setShowImportModal(true)}
+                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                  >
+                    {t('exams.importExcel')}
+                  </button>
+                </>
               )}
             </div>
           )}
@@ -465,10 +473,11 @@ export function ExamPaperFormPage() {
         ) : (
           <div className="space-y-3 px-6 pb-6">
             {assignedQuestions.map((item) => {
-              const qText =
-                item.question.translations.find((tr) => tr.languageCode === lang)?.questionText ??
-                item.question.translations[0]?.questionText ??
-                '';
+              const qTr =
+                item.question.translations.find((tr) => tr.languageCode === lang) ??
+                item.question.translations[0];
+              const qText = qTr?.questionText ?? '';
+              const qImage = qTr?.imageUrl ?? item.question.imageUrl ?? null;
               return (
                 <div
                   key={item.questionId}
@@ -481,20 +490,40 @@ export function ExamPaperFormPage() {
                       {item.question.subject && <span>• {item.question.subject}</span>}
                       <span>• {marksPerQuestion} marks</span>
                     </div>
-                    <p className="mt-1 text-sm font-medium text-slate-900">{qText}</p>
+                    {qText && qText !== '(Image question)' && (
+                      <p className="mt-1 text-sm font-medium text-slate-900">{qText}</p>
+                    )}
+                    {qImage && (
+                      <img
+                        src={qImage}
+                        alt={`Question ${item.displayOrder}`}
+                        className="mt-2 max-h-48 max-w-full rounded-lg border border-slate-200 bg-white object-contain p-1"
+                      />
+                    )}
                     <ul className="mt-2 grid grid-cols-1 gap-1 text-xs text-slate-600 sm:grid-cols-2">
                       {item.question.options.map((opt, idx) => {
-                        const optText =
-                          opt.translations.find((tr) => tr.languageCode === lang)?.optionText ??
-                          opt.translations[0]?.optionText ??
-                          '';
+                        const optTr =
+                          opt.translations.find((tr) => tr.languageCode === lang) ??
+                          opt.translations[0];
+                        const optText = optTr?.optionText ?? '';
+                        const optImg = optTr?.imageUrl ?? opt.imageUrl ?? null;
                         return (
                           <li
                             key={opt.id}
-                            className={opt.isCorrect ? 'font-semibold text-emerald-700' : ''}
+                            className={`space-y-1 ${opt.isCorrect ? 'font-semibold text-emerald-700' : ''}`}
                           >
-                            {['A', 'B', 'C', 'D'][idx]}. {optText}{' '}
-                            {opt.isCorrect ? `(${t('questions.correct')})` : ''}
+                            <div>
+                              {['A', 'B', 'C', 'D'][idx]}.{' '}
+                              {optText !== '(Image option)' ? optText : ''}{' '}
+                              {opt.isCorrect ? `(${t('questions.correct')})` : ''}
+                            </div>
+                            {optImg && (
+                              <img
+                                src={optImg}
+                                alt={`Option ${['A', 'B', 'C', 'D'][idx]}`}
+                                className="max-h-20 max-w-full rounded border border-slate-200 bg-white object-contain p-0.5"
+                              />
+                            )}
                           </li>
                         );
                       })}

@@ -109,6 +109,8 @@ export type UpdateExamPaperInput = z.infer<typeof updateExamPaperSchema>;
 export const questionOptionInputSchema = z.object({
   isCorrect: z.boolean(),
   imageUrl: z.string().trim().optional().nullable(),
+  imageUrlEn: z.string().trim().optional().nullable(),
+  imageUrlGu: z.string().trim().optional().nullable(),
   translations: z.object({
     en: z.string().trim().optional().default(''),
     gu: z.string().trim().optional().default(''),
@@ -128,12 +130,14 @@ export const createQuestionSchema = z
         .object({
           questionText: z.string().trim().optional().default(''),
           explanation: z.string().trim().optional().nullable(),
+          imageUrl: z.string().trim().optional().nullable(),
         })
         .optional(),
       gu: z
         .object({
           questionText: z.string().trim().optional().default(''),
           explanation: z.string().trim().optional().nullable(),
+          imageUrl: z.string().trim().optional().nullable(),
         })
         .optional(),
     }),
@@ -146,8 +150,12 @@ export const createQuestionSchema = z
       ),
   })
   .superRefine((data, ctx) => {
-    const hasEn = Boolean(data.translations.en?.questionText?.trim());
-    const hasGu = Boolean(data.translations.gu?.questionText?.trim());
+    const hasEn = Boolean(
+      data.translations.en?.questionText?.trim() || data.translations.en?.imageUrl?.trim()
+    );
+    const hasGu = Boolean(
+      data.translations.gu?.questionText?.trim() || data.translations.gu?.imageUrl?.trim()
+    );
 
     if (!hasEn && !hasGu) {
       ctx.addIssue({
@@ -160,10 +168,10 @@ export const createQuestionSchema = z
 
     if (hasEn) {
       data.options.forEach((opt, idx) => {
-        if (!opt.translations.en?.trim()) {
+        if (!opt.translations.en?.trim() && !opt.imageUrlEn?.trim() && !opt.imageUrl?.trim()) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `English text for option ${['A', 'B', 'C', 'D'][idx]} is required.`,
+            message: `English text or image for option ${['A', 'B', 'C', 'D'][idx]} is required.`,
             path: ['options', idx, 'translations', 'en'],
           });
         }
@@ -172,10 +180,10 @@ export const createQuestionSchema = z
 
     if (hasGu) {
       data.options.forEach((opt, idx) => {
-        if (!opt.translations.gu?.trim()) {
+        if (!opt.translations.gu?.trim() && !opt.imageUrlGu?.trim() && !opt.imageUrl?.trim()) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: `Gujarati text for option ${['A', 'B', 'C', 'D'][idx]} is required.`,
+            message: `Gujarati text or image for option ${['A', 'B', 'C', 'D'][idx]} is required.`,
             path: ['options', idx, 'translations', 'gu'],
           });
         }

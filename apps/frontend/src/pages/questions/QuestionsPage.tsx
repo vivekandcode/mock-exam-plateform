@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { QuestionDto } from '@mock-exam/shared-types';
@@ -58,13 +59,21 @@ export function QuestionsPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {canImport && (
-            <button
-              type="button"
-              onClick={() => setShowImportModal(true)}
-              className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
-            >
-              {t('exams.importExcel')}
-            </button>
+            <>
+              <Link
+                to="/questions/import-pdf"
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {t('pdfImport.button')}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setShowImportModal(true)}
+                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+              >
+                {t('exams.importExcel')}
+              </button>
+            </>
           )}
           {canCreate && (
             <button
@@ -116,10 +125,10 @@ export function QuestionsPage() {
           </div>
         ) : (
           questions.map((q) => {
-            const text =
-              q.translations.find((tr) => tr.languageCode === lang)?.questionText ??
-              q.translations[0]?.questionText ??
-              '';
+            const qTr =
+              q.translations.find((tr) => tr.languageCode === lang) ?? q.translations[0];
+            const text = qTr?.questionText ?? '';
+            const qImage = qTr?.imageUrl ?? q.imageUrl ?? null;
             return (
               <div
                 key={q.id}
@@ -134,20 +143,40 @@ export function QuestionsPage() {
                       {q.subject && <span>{q.subject}</span>}
                       {q.topic && <span>/ {q.topic}</span>}
                     </div>
-                    <p className="mt-2 text-sm font-medium text-slate-900">{text}</p>
+                    {text && text !== '(Image question)' && (
+                      <p className="mt-2 text-sm font-medium text-slate-900">{text}</p>
+                    )}
+                    {qImage && (
+                      <img
+                        src={qImage}
+                        alt="Question"
+                        className="mt-2 max-h-48 max-w-full rounded-lg border border-slate-200 bg-white object-contain p-1"
+                      />
+                    )}
                     <ul className="mt-3 grid grid-cols-1 gap-1.5 text-xs text-slate-600 sm:grid-cols-2">
                       {q.options.map((opt, idx) => {
-                        const optText =
-                          opt.translations.find((tr) => tr.languageCode === lang)?.optionText ??
-                          opt.translations[0]?.optionText ??
-                          '';
+                        const optTr =
+                          opt.translations.find((tr) => tr.languageCode === lang) ??
+                          opt.translations[0];
+                        const optText = optTr?.optionText ?? '';
+                        const optImg = optTr?.imageUrl ?? opt.imageUrl ?? null;
                         return (
                           <li
                             key={opt.id}
-                            className={opt.isCorrect ? 'font-semibold text-emerald-700' : ''}
+                            className={`space-y-1 ${opt.isCorrect ? 'font-semibold text-emerald-700' : ''}`}
                           >
-                            {['A', 'B', 'C', 'D'][idx]}. {optText}{' '}
-                            {opt.isCorrect ? `(${t('questions.correct')})` : ''}
+                            <div>
+                              {['A', 'B', 'C', 'D'][idx]}.{' '}
+                              {optText !== '(Image option)' ? optText : ''}{' '}
+                              {opt.isCorrect ? `(${t('questions.correct')})` : ''}
+                            </div>
+                            {optImg && (
+                              <img
+                                src={optImg}
+                                alt={`Option ${['A', 'B', 'C', 'D'][idx]}`}
+                                className="max-h-20 max-w-full rounded border border-slate-200 bg-white object-contain p-0.5"
+                              />
+                            )}
                           </li>
                         );
                       })}

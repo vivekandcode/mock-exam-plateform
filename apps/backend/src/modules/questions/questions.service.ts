@@ -10,6 +10,7 @@ import {
   QuestionTranslation,
   sequelize,
 } from '../../database/sequelize.js';
+import { deleteCloudinaryImages } from '../../utils/cloudinary.js';
 import { HttpError } from '../../utils/httpError.js';
 
 export const QUESTION_INCLUDE = [
@@ -156,7 +157,11 @@ export class QuestionsService {
           subject: input.subject || null,
           topic: input.topic || null,
           difficulty: input.difficulty,
-          imageUrl: input.imageUrl || null,
+          imageUrl:
+            input.imageUrl ||
+            input.translations.en?.imageUrl ||
+            input.translations.gu?.imageUrl ||
+            null,
           isActive: input.isActive,
           createdBy: userId,
           updatedBy: userId,
@@ -167,12 +172,15 @@ export class QuestionsService {
       const questionTranslationsPayload = (['en', 'gu'] as const)
         .map((lang) => {
           const data = input.translations[lang];
-          if (!data?.questionText?.trim()) return null;
+          const text = data?.questionText?.trim() ?? '';
+          const img = data?.imageUrl?.trim() || null;
+          if (!text && !img) return null;
           return {
             questionId: question.id,
             languageCode: lang,
-            questionText: data.questionText.trim(),
-            explanation: data.explanation || null,
+            questionText: text,
+            explanation: data?.explanation || null,
+            imageUrl: img,
           };
         })
         .filter((row): row is NonNullable<typeof row> => row !== null);
@@ -181,24 +189,34 @@ export class QuestionsService {
 
       for (let i = 0; i < input.options.length; i++) {
         const optionInput = input.options[i]!;
+        const optImgEn = optionInput.imageUrlEn?.trim() || null;
+        const optImgGu = optionInput.imageUrlGu?.trim() || null;
         const option = await QuestionOption.create(
           {
             questionId: question.id,
             displayOrder: i + 1,
             isCorrect: optionInput.isCorrect,
-            imageUrl: optionInput.imageUrl || null,
+            imageUrl: optionInput.imageUrl || optImgEn || optImgGu || null,
           },
           { transaction }
         );
 
         const optionTranslationsPayload = (['en', 'gu'] as const)
-          .filter((lang) => Boolean(input.translations[lang]?.questionText?.trim()))
-          .map((lang) => ({
-            optionId: option.id,
-            languageCode: lang,
-            optionText: (optionInput.translations[lang] ?? '').trim(),
-          }))
-          .filter((row) => row.optionText.length > 0);
+          .filter((lang) => {
+            const qData = input.translations[lang];
+            return Boolean(qData?.questionText?.trim() || qData?.imageUrl?.trim());
+          })
+          .map((lang) => {
+            const text = (optionInput.translations[lang] ?? '').trim();
+            const img = lang === 'en' ? optImgEn : optImgGu;
+            return {
+              optionId: option.id,
+              languageCode: lang,
+              optionText: text,
+              imageUrl: img,
+            };
+          })
+          .filter((row) => row.optionText.length > 0 || Boolean(row.imageUrl));
 
         await QuestionOptionTranslation.bulkCreate(optionTranslationsPayload, { transaction });
       }
@@ -238,18 +256,35 @@ export class QuestionsService {
       throw new HttpError(500, 'Database connection is not configured');
     }
 
+    const oldImageUrls = new Set<string>();
+    const newImageUrls = new Set<string>();
+
+    const trackUrl = (set: Set<string>, url: string | null | undefined) => {
+      const trimmed = url?.trim();
+      if (trimmed) set.add(trimmed);
+    };
+
     await sequelize.transaction(async (transaction) => {
       const question = await Question.findByPk(id, { transaction });
       if (!question) {
         throw new HttpError(404, 'Question not found');
       }
 
+      trackUrl(oldImageUrls, question.imageUrl);
+
+      const nextQuestionImageUrl =
+        input.imageUrl?.trim() ||
+        input.translations.en?.imageUrl?.trim() ||
+        input.translations.gu?.imageUrl?.trim() ||
+        null;
+      trackUrl(newImageUrls, nextQuestionImageUrl);
+
       await question.update(
         {
           subject: input.subject || null,
           topic: input.topic || null,
           difficulty: input.difficulty,
-          imageUrl: input.imageUrl || null,
+          imageUrl: nextQuestionImageUrl,
           isActive: input.isActive,
           updatedBy: userId,
         },
@@ -258,16 +293,23 @@ export class QuestionsService {
 
       for (const lang of ['en', 'gu'] as const) {
         const data = input.translations[lang];
+        const text = data?.questionText?.trim() ?? '';
+        const img = data?.imageUrl?.trim() || null;
         const existing = await QuestionTranslation.findOne({
           where: { questionId: question.id, languageCode: lang },
           transaction,
         });
-        if (data?.questionText?.trim()) {
+        if (existing) {
+          trackUrl(oldImageUrls, existing.imageUrl);
+        }
+        if (text || img) {
+          trackUrl(newImageUrls, img);
           if (existing) {
             await existing.update(
               {
-                questionText: data.questionText.trim(),
-                explanation: data.explanation || null,
+                questionText: text,
+                explanation: data?.explanation || null,
+                imageUrl: img,
               },
               { transaction }
             );
@@ -276,8 +318,9 @@ export class QuestionsService {
               {
                 questionId: question.id,
                 languageCode: lang,
-                questionText: data.questionText.trim(),
-                explanation: data.explanation || null,
+                questionText: text,
+                explanation: data?.explanation || null,
+                imageUrl: img,
               },
               { transaction }
             );
@@ -290,8 +333,15 @@ export class QuestionsService {
       // Replace options cleanly inside transaction
       const existingOptions = await QuestionOption.findAll({
         where: { questionId: question.id },
+        include: [{ model: QuestionOptionTranslation, as: 'translations' }],
         transaction,
       });
+      for (const opt of existingOptions) {
+        trackUrl(oldImageUrls, opt.imageUrl);
+        for (const tr of opt.translations ?? []) {
+          trackUrl(oldImageUrls, tr.imageUrl);
+        }
+      }
       if (existingOptions.length > 0) {
         await QuestionOption.destroy({
           where: { id: { [Op.in]: existingOptions.map((o) => o.id) } },
@@ -301,28 +351,50 @@ export class QuestionsService {
 
       for (let i = 0; i < input.options.length; i++) {
         const optionInput = input.options[i]!;
+        const optImgEn = optionInput.imageUrlEn?.trim() || null;
+        const optImgGu = optionInput.imageUrlGu?.trim() || null;
+        const nextOptionImageUrl = optionInput.imageUrl?.trim() || optImgEn || optImgGu || null;
+        trackUrl(newImageUrls, nextOptionImageUrl);
+
         const option = await QuestionOption.create(
           {
             questionId: question.id,
             displayOrder: i + 1,
             isCorrect: optionInput.isCorrect,
-            imageUrl: optionInput.imageUrl || null,
+            imageUrl: nextOptionImageUrl,
           },
           { transaction }
         );
 
         const optionTranslationsPayload = (['en', 'gu'] as const)
-          .filter((lang) => Boolean(input.translations[lang]?.questionText?.trim()))
-          .map((lang) => ({
-            optionId: option.id,
-            languageCode: lang,
-            optionText: (optionInput.translations[lang] ?? '').trim(),
-          }))
-          .filter((row) => row.optionText.length > 0);
+          .filter((lang) => {
+            const qData = input.translations[lang];
+            return Boolean(qData?.questionText?.trim() || qData?.imageUrl?.trim());
+          })
+          .map((lang) => {
+            const text = (optionInput.translations[lang] ?? '').trim();
+            const img = lang === 'en' ? optImgEn : optImgGu;
+            return {
+              optionId: option.id,
+              languageCode: lang,
+              optionText: text,
+              imageUrl: img,
+            };
+          })
+          .filter((row) => row.optionText.length > 0 || Boolean(row.imageUrl));
+
+        for (const row of optionTranslationsPayload) {
+          trackUrl(newImageUrls, row.imageUrl);
+        }
 
         await QuestionOptionTranslation.bulkCreate(optionTranslationsPayload, { transaction });
       }
     });
+
+    const removedImageUrls = Array.from(oldImageUrls).filter((url) => !newImageUrls.has(url));
+    if (removedImageUrls.length > 0) {
+      await deleteCloudinaryImages(removedImageUrls);
+    }
 
     return this.getQuestionById(id);
   }

@@ -1,7 +1,9 @@
+import { Op } from 'sequelize';
 import type {
   ExamPaperDto,
   ExamPaperQuestionDto,
   PaginatedResponse,
+  PermanentDeleteExamResultDto,
 } from '@mock-exam/shared-types';
 import type {
   AssignQuestionsInput,
@@ -9,13 +11,20 @@ import type {
   UpdateExamPaperInput,
 } from '@mock-exam/validations';
 import {
+  ExamAttempt,
+  ExamAttemptAnswer,
   ExamPaper,
   ExamPaperQuestion,
   ExamPaperTranslation,
+  ExamResult,
   Question,
+  QuestionOption,
+  QuestionOptionTranslation,
+  QuestionTranslation,
   sequelize,
 } from '../../database/sequelize.js';
 import { HttpError } from '../../utils/httpError.js';
+import { deleteCloudinaryImages } from '../../utils/cloudinary.js';
 import { QUESTION_INCLUDE, mapQuestion } from '../questions/questions.service.js';
 import { notificationsService } from '../notifications/notifications.service.js';
 
@@ -41,6 +50,7 @@ function mapExamPaper(exam: ExamPaper, questionCount?: number): ExamPaperDto {
     questionCount,
     createdAt: exam.createdAt?.toISOString(),
     updatedAt: exam.updatedAt?.toISOString(),
+    deletedAt: exam.deletedAt ? exam.deletedAt.toISOString() : null,
   };
 }
 
@@ -487,6 +497,229 @@ export class ExamsService {
       throw new HttpError(404, 'Question is not assigned to this exam paper');
     }
     return this.getExamById(examPaperId);
+  }
+
+  public async listDeletedExams(filters: {
+    search?: string;
+    page?: number;
+    limit?: number;
+  }): Promise<PaginatedResponse<ExamPaperDto>> {
+    const { page, limit, offset } = normalizePagination(filters.page, filters.limit);
+
+    const exams = await ExamPaper.findAll({
+      where: { deletedAt: { [Op.ne]: null } },
+      include: [{ model: ExamPaperTranslation, as: 'translations' }],
+      order: [['deleted_at', 'DESC']],
+      paranoid: false,
+    });
+
+    const examIds = exams.map((e) => e.id);
+    const countsMap = new Map<string, number>();
+
+    if (examIds.length > 0) {
+      const links = await ExamPaperQuestion.findAll({
+        where: { examPaperId: examIds },
+        attributes: ['examPaperId'],
+      });
+      for (const link of links) {
+        countsMap.set(link.examPaperId, (countsMap.get(link.examPaperId) ?? 0) + 1);
+      }
+    }
+
+    let mapped = exams.map((exam) => mapExamPaper(exam, countsMap.get(exam.id) ?? 0));
+
+    if (filters.search?.trim()) {
+      const q = filters.search.trim().toLowerCase();
+      mapped = mapped.filter(
+        (exam) =>
+          exam.slug.toLowerCase().includes(q) ||
+          exam.translations.some(
+            (t) =>
+              t.title.toLowerCase().includes(q) || t.description?.toLowerCase().includes(q)
+          )
+      );
+    }
+
+    const total = mapped.length;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    return {
+      items: mapped.slice(offset, offset + limit),
+      pagination: { page, limit, total, totalPages },
+    };
+  }
+
+  public async permanentDeleteExam(id: string): Promise<PermanentDeleteExamResultDto> {
+    if (!sequelize) {
+      throw new HttpError(500, 'Database connection is not configured');
+    }
+
+    const imageUrlsToDelete: Array<string | null | undefined> = [];
+    let deletedQuestionsCount = 0;
+    let preservedSharedQuestionsCount = 0;
+    let deletedResultsCount = 0;
+    let deletedAttemptsCount = 0;
+
+    await sequelize.transaction(async (transaction) => {
+      const exam = await ExamPaper.findByPk(id, { paranoid: false, transaction });
+      if (!exam) {
+        throw new HttpError(404, 'Exam paper not found');
+      }
+      if (!exam.deletedAt) {
+        throw new HttpError(
+          400,
+          'Only soft-deleted exams can be permanently deleted. Delete the exam first.'
+        );
+      }
+
+      // 1. Identify questions linked to this exam vs shared with any other exam
+      const examLinks = await ExamPaperQuestion.findAll({
+        where: { examPaperId: id },
+        attributes: ['questionId'],
+        transaction,
+      });
+      const linkedQuestionIds = Array.from(new Set(examLinks.map((l) => l.questionId)));
+
+      let orphanQuestionIds: string[] = [];
+      if (linkedQuestionIds.length > 0) {
+        const otherExamLinks = await ExamPaperQuestion.findAll({
+          where: {
+            questionId: { [Op.in]: linkedQuestionIds },
+            examPaperId: { [Op.ne]: id },
+          },
+          attributes: ['questionId'],
+          transaction,
+        });
+        const sharedQuestionIdSet = new Set(otherExamLinks.map((l) => l.questionId));
+        orphanQuestionIds = linkedQuestionIds.filter((qId) => !sharedQuestionIdSet.has(qId));
+        preservedSharedQuestionsCount = linkedQuestionIds.length - orphanQuestionIds.length;
+      }
+
+      // 2. Collect all image URLs from orphan questions & their options/translations
+      let orphanOptionIds: string[] = [];
+      if (orphanQuestionIds.length > 0) {
+        const [orphanQuestions, orphanQTranslations, orphanOptions] = await Promise.all([
+          Question.findAll({
+            where: { id: { [Op.in]: orphanQuestionIds } },
+            attributes: ['id', 'imageUrl'],
+            paranoid: false,
+            transaction,
+          }),
+          QuestionTranslation.findAll({
+            where: { questionId: { [Op.in]: orphanQuestionIds } },
+            attributes: ['imageUrl'],
+            transaction,
+          }),
+          QuestionOption.findAll({
+            where: { questionId: { [Op.in]: orphanQuestionIds } },
+            attributes: ['id', 'imageUrl'],
+            paranoid: false,
+            transaction,
+          }),
+        ]);
+
+        orphanOptionIds = orphanOptions.map((o) => o.id);
+
+        const orphanOptTranslations =
+          orphanOptionIds.length > 0
+            ? await QuestionOptionTranslation.findAll({
+                where: { optionId: { [Op.in]: orphanOptionIds } },
+                attributes: ['imageUrl'],
+                transaction,
+              })
+            : [];
+
+        for (const q of orphanQuestions) imageUrlsToDelete.push(q.imageUrl);
+        for (const qt of orphanQTranslations) imageUrlsToDelete.push(qt.imageUrl);
+        for (const opt of orphanOptions) imageUrlsToDelete.push(opt.imageUrl);
+        for (const ot of orphanOptTranslations) imageUrlsToDelete.push(ot.imageUrl);
+      }
+
+      // 3. Delete exam attempts, answers, and results for this exam (FK-safe order)
+      const attempts = await ExamAttempt.findAll({
+        where: { examPaperId: id },
+        attributes: ['id'],
+        transaction,
+      });
+      const attemptIds = attempts.map((a) => a.id);
+
+      deletedResultsCount = await ExamResult.destroy({
+        where: { examPaperId: id },
+        transaction,
+      });
+
+      if (attemptIds.length > 0) {
+        await ExamAttemptAnswer.destroy({
+          where: { attemptId: { [Op.in]: attemptIds } },
+          transaction,
+        });
+      }
+
+      // Clean up any stray answer references to orphan questions/options from other attempts
+      if (orphanQuestionIds.length > 0) {
+        await ExamAttemptAnswer.destroy({
+          where: { questionId: { [Op.in]: orphanQuestionIds } },
+          transaction,
+        });
+      }
+
+      deletedAttemptsCount = await ExamAttempt.destroy({
+        where: { examPaperId: id },
+        transaction,
+      });
+
+      // 4. Delete exam links, translations, and the exam paper itself (hard delete)
+      await ExamPaperQuestion.destroy({
+        where: { examPaperId: id },
+        transaction,
+      });
+
+      await ExamPaperTranslation.destroy({
+        where: { examPaperId: id },
+        transaction,
+      });
+
+      await ExamPaper.destroy({
+        where: { id },
+        force: true,
+        transaction,
+      });
+
+      // 5. Hard-delete orphan questions and their options/translations (shared questions untouched!)
+      if (orphanOptionIds.length > 0) {
+        await QuestionOptionTranslation.destroy({
+          where: { optionId: { [Op.in]: orphanOptionIds } },
+          transaction,
+        });
+        await QuestionOption.destroy({
+          where: { id: { [Op.in]: orphanOptionIds } },
+          force: true,
+          transaction,
+        });
+      }
+
+      if (orphanQuestionIds.length > 0) {
+        await QuestionTranslation.destroy({
+          where: { questionId: { [Op.in]: orphanQuestionIds } },
+          transaction,
+        });
+        deletedQuestionsCount = await Question.destroy({
+          where: { id: { [Op.in]: orphanQuestionIds } },
+          force: true,
+          transaction,
+        });
+      }
+    });
+
+    // 6. Clean up Cloudinary images ONLY after DB transaction commits successfully
+    const deletedImagesCount = await deleteCloudinaryImages(imageUrlsToDelete);
+
+    return {
+      deletedQuestionsCount,
+      preservedSharedQuestionsCount,
+      deletedResultsCount,
+      deletedAttemptsCount,
+      deletedImagesCount,
+    };
   }
 }
 
