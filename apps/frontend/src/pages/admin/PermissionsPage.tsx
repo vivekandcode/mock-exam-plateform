@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AxiosError } from 'axios';
 import type { PermissionDto } from '@mock-exam/shared-types';
 import { rolesService } from '../../services/roles.service';
+import { Alert } from '../../components/ui/Alert';
+import { Button } from '../../components/ui/Button';
+import { PageLoader } from '../../components/ui/PageLoader';
+import { Select } from '../../components/ui/Select';
 
 export function PermissionsPage() {
   const { t } = useTranslation();
@@ -38,11 +42,15 @@ export function PermissionsPage() {
     }
   }, [roles, selectedRoleId]);
 
-  const grouped = permissions.reduce<Record<string, PermissionDto[]>>((acc, perm) => {
-    acc[perm.module] = acc[perm.module] ?? [];
-    acc[perm.module]!.push(perm);
-    return acc;
-  }, {});
+  const grouped = useMemo(
+    () =>
+      permissions.reduce<Record<string, PermissionDto[]>>((acc, perm) => {
+        acc[perm.module] = acc[perm.module] ?? [];
+        acc[perm.module]!.push(perm);
+        return acc;
+      }, {}),
+    [permissions]
+  );
 
   const toggle = (permId: string) => {
     setCheckedIds((prev) => {
@@ -77,7 +85,7 @@ export function PermissionsPage() {
   };
 
   if (rolesLoading || permsLoading) {
-    return <p className="text-sm text-slate-500">{t('common.loading')}</p>;
+    return <PageLoader />;
   }
 
   return (
@@ -87,44 +95,22 @@ export function PermissionsPage() {
         <p className="text-sm text-slate-600">{t('permissions.subtitle')}</p>
       </div>
 
-      {message && (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700">
-          {message}
-        </div>
-      )}
-      {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      {message ? <Alert variant="success">{message}</Alert> : null}
+      {error ? <Alert variant="error">{error}</Alert> : null}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-700">
-              {t('permissions.selectRole')}
-            </label>
-            <select
-              value={selectedRoleId}
-              onChange={(e) => setSelectedRoleId(e.target.value)}
-              className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium focus:border-indigo-500 focus:outline-none"
-            >
-              {roles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {role.name}
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <Select
+            label={t('permissions.selectRole')}
+            value={selectedRoleId}
+            onChange={(e) => setSelectedRoleId(e.target.value)}
+            className="w-auto min-w-[180px] font-medium"
+            options={roles.map((role) => ({ value: role.id, label: role.name }))}
+          />
 
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-          >
+          <Button onClick={handleSave} isLoading={saving}>
             {saving ? t('common.loading') : t('permissions.saveChanges')}
-          </button>
+          </Button>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -147,9 +133,9 @@ export function PermissionsPage() {
                     />
                     <span>
                       <span className="block font-medium text-slate-800">{perm.name}</span>
-                      {perm.description && (
+                      {perm.description ? (
                         <span className="block text-xs text-slate-500">{perm.description}</span>
-                      )}
+                      ) : null}
                     </span>
                   </label>
                 ))}

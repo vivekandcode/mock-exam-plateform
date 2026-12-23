@@ -1,13 +1,25 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { QuestionDto } from '@mock-exam/shared-types';
 import { questionsService } from '../../services/questions.service';
-import { QuestionFormModal } from '../../components/QuestionFormModal';
-import { ExcelImportModal } from '../../components/ExcelImportModal';
 import { Pagination } from '../../components/Pagination';
+import { Button } from '../../components/ui/Button';
+import { Icon } from '../../components/ui/Icon';
+import { Input } from '../../components/ui/Input';
+import { PageLoader } from '../../components/ui/PageLoader';
+import { Select } from '../../components/ui/Select';
 import { useAuth } from '../../store/AuthContext';
+
+const QuestionFormModal = lazy(() =>
+  import('../../components/QuestionFormModal').then((m) => ({ default: m.QuestionFormModal }))
+);
+const ExcelImportModal = lazy(() =>
+  import('../../components/ExcelImportModal').then((m) => ({ default: m.ExcelImportModal }))
+);
+
+const OPTION_LABELS = ['A', 'B', 'C', 'D'] as const;
 
 export function QuestionsPage() {
   const { t, i18n } = useTranslation();
@@ -58,7 +70,7 @@ export function QuestionsPage() {
           <p className="text-sm text-slate-600">{t('questions.subtitle')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canImport && (
+          {canImport ? (
             <>
               <Link
                 to="/questions/import-pdf"
@@ -66,32 +78,29 @@ export function QuestionsPage() {
               >
                 {t('pdfImport.button')}
               </Link>
-              <button
-                type="button"
+              <Button
                 onClick={() => setShowImportModal(true)}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                className="bg-emerald-600 hover:bg-emerald-700 focus-visible:ring-emerald-500"
               >
                 {t('exams.importExcel')}
-              </button>
+              </Button>
             </>
-          )}
-          {canCreate && (
-            <button
-              type="button"
+          ) : null}
+          {canCreate ? (
+            <Button
               onClick={() => {
                 setEditingQuestion(null);
                 setShowFormModal(true);
               }}
-              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
             >
               + {t('questions.createNew')}
-            </button>
-          )}
+            </Button>
+          ) : null}
         </div>
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <input
+        <Input
           type="text"
           value={search}
           onChange={(e) => {
@@ -99,26 +108,27 @@ export function QuestionsPage() {
             setPage(1);
           }}
           placeholder={t('common.search')}
-          className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+          wrapperClassName="w-full max-w-xs"
         />
-        <select
+        <Select
           value={difficulty}
           onChange={(e) => {
             setDifficulty(e.target.value);
             setPage(1);
           }}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-        >
-          <option value="">All difficulties</option>
-          <option value="EASY">EASY</option>
-          <option value="MEDIUM">MEDIUM</option>
-          <option value="HARD">HARD</option>
-        </select>
+          className="w-auto"
+          options={[
+            { value: '', label: 'All difficulties' },
+            { value: 'EASY', label: 'EASY' },
+            { value: 'MEDIUM', label: 'MEDIUM' },
+            { value: 'HARD', label: 'HARD' },
+          ]}
+        />
       </div>
 
       <div className="space-y-3">
         {isLoading ? (
-          <p className="text-sm text-slate-500">{t('common.loading')}</p>
+          <PageLoader />
         ) : questions.length === 0 ? (
           <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
             {t('questions.noQuestions')}
@@ -134,82 +144,87 @@ export function QuestionsPage() {
                 key={q.id}
                 className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs"
               >
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
-                        {q.difficulty}
-                      </span>
-                      {q.subject && <span>{q.subject}</span>}
-                      {q.topic && <span>/ {q.topic}</span>}
-                    </div>
-                    {text && text !== '(Image question)' && (
-                      <p className="mt-2 text-sm font-medium text-slate-900">{text}</p>
-                    )}
-                    {qImage && (
-                      <img
-                        src={qImage}
-                        alt="Question"
-                        className="mt-2 max-h-48 max-w-full rounded-lg border border-slate-200 bg-white object-contain p-1"
-                      />
-                    )}
-                    <ul className="mt-3 grid grid-cols-1 gap-1.5 text-xs text-slate-600 sm:grid-cols-2">
-                      {q.options.map((opt, idx) => {
-                        const optTr =
-                          opt.translations.find((tr) => tr.languageCode === lang) ??
-                          opt.translations[0];
-                        const optText = optTr?.optionText ?? '';
-                        const optImg = optTr?.imageUrl ?? opt.imageUrl ?? null;
-                        return (
-                          <li
-                            key={opt.id}
-                            className={`space-y-1 ${opt.isCorrect ? 'font-semibold text-emerald-700' : ''}`}
-                          >
-                            <div>
-                              {['A', 'B', 'C', 'D'][idx]}.{' '}
-                              {optText !== '(Image option)' ? optText : ''}{' '}
-                              {opt.isCorrect ? `(${t('questions.correct')})` : ''}
-                            </div>
-                            {optImg && (
-                              <img
-                                src={optImg}
-                                alt={`Option ${['A', 'B', 'C', 'D'][idx]}`}
-                                className="max-h-20 max-w-full rounded border border-slate-200 bg-white object-contain p-0.5"
-                              />
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-700">
+                      {q.difficulty}
+                    </span>
+                    {q.subject ? <span>{q.subject}</span> : null}
+                    {q.topic ? <span>/ {q.topic}</span> : null}
                   </div>
 
-                  <div className="flex gap-2">
-                    {canUpdate && (
-                      <button
-                        type="button"
+                  <div className="flex shrink-0 gap-2">
+                    {canUpdate ? (
+                      <Button
+                        variant="secondary"
+                        size="xs"
+                        aria-label={t('common.edit')}
+                        title={t('common.edit')}
                         onClick={() => {
                           setEditingQuestion(q);
                           setShowFormModal(true);
                         }}
-                        className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
-                        {t('common.edit')}
-                      </button>
-                    )}
-                    {canDelete && (
-                      <button
-                        type="button"
+                        <Icon name="edit" size={14} />
+                      </Button>
+                    ) : null}
+                    {canDelete ? (
+                      <Button
+                        variant="danger-outline"
+                        size="xs"
+                        aria-label={t('common.delete')}
+                        title={t('common.delete')}
                         onClick={() => {
                           if (window.confirm('Delete this question?')) {
                             deleteMutation.mutate(q.id);
                           }
                         }}
-                        className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
                       >
-                        {t('common.delete')}
-                      </button>
-                    )}
+                        <Icon name="delete" size={14} />
+                      </Button>
+                    ) : null}
                   </div>
+                </div>
+
+                <div className="mt-2 min-w-0">
+                  {text && text !== '(Image question)' ? (
+                    <p className="text-sm font-medium text-slate-900">{text}</p>
+                  ) : null}
+                  {qImage ? (
+                    <img
+                      src={qImage}
+                      alt="Question"
+                      className="mt-2 max-h-48 max-w-full rounded-lg border border-slate-200 bg-white object-contain p-1"
+                    />
+                  ) : null}
+                  <ul className="mt-3 grid grid-cols-1 gap-1.5 text-xs text-slate-600 sm:grid-cols-2">
+                    {q.options.map((opt, idx) => {
+                      const optTr =
+                        opt.translations.find((tr) => tr.languageCode === lang) ??
+                        opt.translations[0];
+                      const optText = optTr?.optionText ?? '';
+                      const optImg = optTr?.imageUrl ?? opt.imageUrl ?? null;
+                      return (
+                        <li
+                          key={opt.id}
+                          className={`space-y-1 ${opt.isCorrect ? 'font-semibold text-emerald-700' : ''}`}
+                        >
+                          <div>
+                            {OPTION_LABELS[idx]}.{' '}
+                            {optText !== '(Image option)' ? optText : ''}{' '}
+                            {opt.isCorrect ? `(${t('questions.correct')})` : ''}
+                          </div>
+                          {optImg ? (
+                            <img
+                              src={optImg}
+                              alt={`Option ${OPTION_LABELS[idx]}`}
+                              className="max-h-20 max-w-full rounded border border-slate-200 bg-white object-contain p-0.5"
+                            />
+                          ) : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               </div>
             );
@@ -217,7 +232,7 @@ export function QuestionsPage() {
         )}
       </div>
 
-      {pagination && (
+      {pagination ? (
         <div className="rounded-xl border border-slate-200 bg-white shadow-xs">
           <Pagination
             pagination={pagination}
@@ -228,24 +243,32 @@ export function QuestionsPage() {
             }}
           />
         </div>
-      )}
+      ) : null}
 
-      <QuestionFormModal
-        open={showFormModal}
-        onClose={() => setShowFormModal(false)}
-        initialQuestion={editingQuestion}
-        onSaved={() => {
-          void queryClient.invalidateQueries({ queryKey: ['questions'] });
-        }}
-      />
+      {showFormModal ? (
+        <Suspense fallback={null}>
+          <QuestionFormModal
+            open={showFormModal}
+            onClose={() => setShowFormModal(false)}
+            initialQuestion={editingQuestion}
+            onSaved={() => {
+              void queryClient.invalidateQueries({ queryKey: ['questions'] });
+            }}
+          />
+        </Suspense>
+      ) : null}
 
-      <ExcelImportModal
-        open={showImportModal}
-        onClose={() => setShowImportModal(false)}
-        onImported={() => {
-          void queryClient.invalidateQueries({ queryKey: ['questions'] });
-        }}
-      />
+      {showImportModal ? (
+        <Suspense fallback={null}>
+          <ExcelImportModal
+            open={showImportModal}
+            onClose={() => setShowImportModal(false)}
+            onImported={() => {
+              void queryClient.invalidateQueries({ queryKey: ['questions'] });
+            }}
+          />
+        </Suspense>
+      ) : null}
     </div>
   );
 }

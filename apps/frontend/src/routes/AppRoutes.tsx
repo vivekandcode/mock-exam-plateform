@@ -1,29 +1,79 @@
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { MainLayout } from '../layouts/MainLayout';
 import { DashboardLayout } from '../layouts/DashboardLayout';
 import { ExamWindowLayout } from '../layouts/ExamWindowLayout';
 import { ProtectedRoute } from '../components/ProtectedRoute';
-import { HomePage } from '../pages/HomePage';
-import { LoginPage } from '../pages/auth/LoginPage';
-import { RegisterPage } from '../pages/auth/RegisterPage';
-import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
-import { AdminReportsPage } from '../pages/admin/AdminReportsPage';
-import { DeletedExamsPage } from '../pages/admin/DeletedExamsPage';
-import { NoticesPage } from '../pages/admin/NoticesPage';
-import { PermissionsPage } from '../pages/admin/PermissionsPage';
-import { UserDashboardPage } from '../pages/user/UserDashboardPage';
-import { ExamPapersPage } from '../pages/exams/ExamPapersPage';
-import { ExamPaperFormPage } from '../pages/exams/ExamPaperFormPage';
-import { AvailableExamsPage } from '../pages/exams/AvailableExamsPage';
-import { MyAttemptsPage } from '../pages/exams/MyAttemptsPage';
-import { ExamRulesPage } from '../pages/exams/ExamRulesPage';
-import { LiveExamPage } from '../pages/exams/LiveExamPage';
-import { ExamResultPage } from '../pages/exams/ExamResultPage';
-import { QuestionsPage } from '../pages/questions/QuestionsPage';
-import { PdfImportPage } from '../pages/questions/PdfImportPage';
-import { UsersPage } from '../pages/users/UsersPage';
-import { MyReportsPage } from '../pages/reports/MyReportsPage';
-import { SettingsPage } from '../pages/settings/SettingsPage';
+import { PageLoader } from '../components/ui/PageLoader';
+
+// Public pages
+const HomePage = lazy(() =>
+  import('../pages/HomePage').then((m) => ({ default: m.HomePage }))
+);
+const LoginPage = lazy(() =>
+  import('../pages/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const RegisterPage = lazy(() =>
+  import('../pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage }))
+);
+
+// Admin pages
+const AdminDashboardPage = lazy(() =>
+  import('../pages/admin/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+);
+const AdminReportsPage = lazy(() =>
+  import('../pages/admin/AdminReportsPage').then((m) => ({ default: m.AdminReportsPage }))
+);
+const DeletedExamsPage = lazy(() =>
+  import('../pages/admin/DeletedExamsPage').then((m) => ({ default: m.DeletedExamsPage }))
+);
+const NoticesPage = lazy(() =>
+  import('../pages/admin/NoticesPage').then((m) => ({ default: m.NoticesPage }))
+);
+const PermissionsPage = lazy(() =>
+  import('../pages/admin/PermissionsPage').then((m) => ({ default: m.PermissionsPage }))
+);
+
+// Authenticated user pages
+const UserDashboardPage = lazy(() =>
+  import('../pages/user/UserDashboardPage').then((m) => ({ default: m.UserDashboardPage }))
+);
+const ExamPapersPage = lazy(() =>
+  import('../pages/exams/ExamPapersPage').then((m) => ({ default: m.ExamPapersPage }))
+);
+const ExamPaperFormPage = lazy(() =>
+  import('../pages/exams/ExamPaperFormPage').then((m) => ({ default: m.ExamPaperFormPage }))
+);
+const AvailableExamsPage = lazy(() =>
+  import('../pages/exams/AvailableExamsPage').then((m) => ({ default: m.AvailableExamsPage }))
+);
+const MyAttemptsPage = lazy(() =>
+  import('../pages/exams/MyAttemptsPage').then((m) => ({ default: m.MyAttemptsPage }))
+);
+const ExamRulesPage = lazy(() =>
+  import('../pages/exams/ExamRulesPage').then((m) => ({ default: m.ExamRulesPage }))
+);
+const LiveExamPage = lazy(() =>
+  import('../pages/exams/LiveExamPage').then((m) => ({ default: m.LiveExamPage }))
+);
+const ExamResultPage = lazy(() =>
+  import('../pages/exams/ExamResultPage').then((m) => ({ default: m.ExamResultPage }))
+);
+const QuestionsPage = lazy(() =>
+  import('../pages/questions/QuestionsPage').then((m) => ({ default: m.QuestionsPage }))
+);
+const PdfImportPage = lazy(() =>
+  import('../pages/questions/PdfImportPage').then((m) => ({ default: m.PdfImportPage }))
+);
+const UsersPage = lazy(() =>
+  import('../pages/users/UsersPage').then((m) => ({ default: m.UsersPage }))
+);
+const MyReportsPage = lazy(() =>
+  import('../pages/reports/MyReportsPage').then((m) => ({ default: m.MyReportsPage }))
+);
+const SettingsPage = lazy(() =>
+  import('../pages/settings/SettingsPage').then((m) => ({ default: m.SettingsPage }))
+);
 
 function ExamResultRedirect() {
   const { attemptId } = useParams<{ attemptId: string }>();
@@ -32,102 +82,101 @@ function ExamResultRedirect() {
 
 export function AppRoutes() {
   return (
-    <Routes>
-      {/* Public routes */}
-      <Route element={<MainLayout />}>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-      </Route>
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
+        {/* Public routes */}
+        <Route element={<MainLayout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+        </Route>
 
-      {/* Standalone distraction-free exam window (no sidebar, no scrollwheel) */}
-      <Route
-        path="/exam-session/:examPaperId"
-        element={
-          <ProtectedRoute>
-            <ExamWindowLayout>
-              <ExamRulesPage />
-            </ExamWindowLayout>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/exam-session/attempt/:attemptId"
-        element={
-          <ProtectedRoute>
-            <ExamWindowLayout>
-              <LiveExamPage />
-            </ExamWindowLayout>
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/exam-session/attempt/:attemptId/result"
-        element={<ExamResultRedirect />}
-      />
+        {/* Standalone distraction-free exam window (no sidebar, no scrollwheel) */}
+        <Route
+          path="/exam-session/:examPaperId"
+          element={
+            <ProtectedRoute>
+              <ExamWindowLayout>
+                <ExamRulesPage />
+              </ExamWindowLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/exam-session/attempt/:attemptId"
+          element={
+            <ProtectedRoute>
+              <ExamWindowLayout>
+                <LiveExamPage />
+              </ExamWindowLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route path="/exam-session/attempt/:attemptId/result" element={<ExamResultRedirect />} />
 
-      {/* Authenticated routes with sidebar */}
-      <Route
-        element={
-          <ProtectedRoute>
-            <DashboardLayout />
-          </ProtectedRoute>
-        }
-      >
+        {/* Authenticated routes with sidebar */}
         <Route
-          path="/admin"
           element={
-            <ProtectedRoute allowedRoles={['ADMIN']}>
-              <AdminDashboardPage />
+            <ProtectedRoute>
+              <DashboardLayout />
             </ProtectedRoute>
           }
-        />
-        <Route
-          path="/admin/notices"
-          element={
-            <ProtectedRoute allowedRoles={['ADMIN']}>
-              <NoticesPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/reports"
-          element={
-            <ProtectedRoute allowedRoles={['ADMIN']}>
-              <AdminReportsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/permissions"
-          element={
-            <ProtectedRoute allowedRoles={['ADMIN']}>
-              <PermissionsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/deleted-exams"
-          element={
-            <ProtectedRoute allowedRoles={['ADMIN']}>
-              <DeletedExamsPage />
-            </ProtectedRoute>
-          }
-        />
-        <Route path="/dashboard" element={<UserDashboardPage />} />
-        <Route path="/exams" element={<ExamPapersPage />} />
-        <Route path="/exams/new" element={<ExamPaperFormPage />} />
-        <Route path="/exams/:id/edit" element={<ExamPaperFormPage />} />
-        <Route path="/questions" element={<QuestionsPage />} />
-        <Route path="/questions/import-pdf" element={<PdfImportPage />} />
-        <Route path="/users" element={<UsersPage />} />
-        <Route path="/my-exams" element={<Navigate to="/my-exams/available" replace />} />
-        <Route path="/my-exams/available" element={<AvailableExamsPage />} />
-        <Route path="/my-exams/attempts" element={<MyAttemptsPage />} />
-        <Route path="/my-exams/attempts/:attemptId/result" element={<ExamResultPage />} />
-        <Route path="/reports" element={<MyReportsPage />} />
-        <Route path="/settings" element={<SettingsPage />} />
-      </Route>
-    </Routes>
+        >
+          <Route
+            path="/admin"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminDashboardPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/notices"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <NoticesPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/reports"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <AdminReportsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/permissions"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <PermissionsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/deleted-exams"
+            element={
+              <ProtectedRoute allowedRoles={['ADMIN']}>
+                <DeletedExamsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route path="/dashboard" element={<UserDashboardPage />} />
+          <Route path="/exams" element={<ExamPapersPage />} />
+          <Route path="/exams/new" element={<ExamPaperFormPage />} />
+          <Route path="/exams/:id/edit" element={<ExamPaperFormPage />} />
+          <Route path="/questions" element={<QuestionsPage />} />
+          <Route path="/questions/import-pdf" element={<PdfImportPage />} />
+          <Route path="/users" element={<UsersPage />} />
+          <Route path="/my-exams" element={<Navigate to="/my-exams/available" replace />} />
+          <Route path="/my-exams/available" element={<AvailableExamsPage />} />
+          <Route path="/my-exams/attempts" element={<MyAttemptsPage />} />
+          <Route path="/my-exams/attempts/:attemptId/result" element={<ExamResultPage />} />
+          <Route path="/reports" element={<MyReportsPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+        </Route>
+      </Routes>
+    </Suspense>
   );
 }

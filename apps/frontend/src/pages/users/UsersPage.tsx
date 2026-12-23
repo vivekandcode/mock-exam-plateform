@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { AxiosError } from 'axios';
@@ -7,6 +7,12 @@ import { usersService } from '../../services/users.service';
 import { rolesService } from '../../services/roles.service';
 import { useAuth } from '../../store/AuthContext';
 import { Pagination } from '../../components/Pagination';
+import { Alert } from '../../components/ui/Alert';
+import { Button } from '../../components/ui/Button';
+import { Icon } from '../../components/ui/Icon';
+import { Input } from '../../components/ui/Input';
+import { PageLoader } from '../../components/ui/PageLoader';
+import { Select } from '../../components/ui/Select';
 
 export function UsersPage() {
   const { t } = useTranslation();
@@ -53,9 +59,19 @@ export function UsersPage() {
     enabled: canRead,
   });
 
+  const selectableRoles = useMemo(
+    () => (isRoot ? roles : roles.filter((r) => r.name !== 'ROOT')),
+    [isRoot, roles]
+  );
+
   const updateMutation = useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: Parameters<typeof usersService.updateUser>[1] }) =>
-      usersService.updateUser(id, payload),
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: string;
+      payload: Parameters<typeof usersService.updateUser>[1];
+    }) => usersService.updateUser(id, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['users'] });
       setEditingUser(null);
@@ -125,16 +141,11 @@ export function UsersPage() {
   };
 
   if (!canRead) {
-    return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-        {t('errors.unauthorized')}
-      </div>
-    );
+    return <Alert variant="error">{t('errors.unauthorized')}</Alert>;
   }
 
   const users = data?.items ?? [];
   const pagination = data?.pagination;
-  const selectableRoles = isRoot ? roles : roles.filter((r) => r.name !== 'ROOT');
 
   return (
     <div className="space-y-6">
@@ -147,7 +158,7 @@ export function UsersPage() {
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3">
-        <input
+        <Input
           type="text"
           value={search}
           onChange={(e) => {
@@ -155,43 +166,43 @@ export function UsersPage() {
             setPage(1);
           }}
           placeholder={t('users.searchPlaceholder')}
-          className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+          wrapperClassName="w-full max-w-xs"
         />
-        <select
+        <Select
           value={roleIdFilter}
           onChange={(e) => {
             setRoleIdFilter(e.target.value);
             setPage(1);
           }}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-        >
-          <option value="">{t('users.allRoles')}</option>
-          {roles.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-        <select
+          className="w-auto"
+          options={[
+            { value: '', label: t('users.allRoles') },
+            ...roles.map((r) => ({ value: r.id, label: r.name })),
+          ]}
+        />
+        <Select
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value);
             setPage(1);
           }}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-        >
-          <option value="">{t('users.allStatuses')}</option>
-          <option value="true">{t('users.active')}</option>
-          <option value="false">{t('users.inactive')}</option>
-        </select>
+          className="w-auto"
+          options={[
+            { value: '', label: t('users.allStatuses') },
+            { value: 'true', label: t('users.active') },
+            { value: 'false', label: t('users.inactive') },
+          ]}
+        />
       </div>
 
       {/* Table */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
         {isLoading ? (
-          <p className="p-6 text-sm text-slate-500">{t('common.loading')}</p>
+          <PageLoader />
         ) : isError ? (
-          <p className="p-6 text-sm text-red-600">{t('errors.generic')}</p>
+          <div className="p-4">
+            <Alert variant="error">{t('errors.generic')}</Alert>
+          </div>
         ) : users.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">{t('users.noUsers')}</p>
         ) : (
@@ -218,11 +229,11 @@ export function UsersPage() {
                     <tr key={u.id} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3 font-medium text-slate-900">
                         {u.firstName} {u.lastName}
-                        {isSelf && (
+                        {isSelf ? (
                           <span className="ml-2 rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700">
                             You
                           </span>
-                        )}
+                        ) : null}
                       </td>
                       <td className="px-4 py-3 text-slate-600">{u.email}</td>
                       <td className="px-4 py-3">
@@ -255,33 +266,41 @@ export function UsersPage() {
                       <td className="px-4 py-3 text-xs text-slate-500">
                         {u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : '—'}
                       </td>
-                      <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                        <button
-                          type="button"
-                          onClick={() => setViewingUser(u)}
-                          className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                        >
-                          {t('users.view')}
-                        </button>
-                        {canModifyTarget && (
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(u)}
-                            className="rounded-md border border-indigo-200 px-2.5 py-1 text-xs font-medium text-indigo-700 hover:bg-indigo-50"
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            aria-label={t('users.view')}
+                            title={t('users.view')}
+                            onClick={() => setViewingUser(u)}
                           >
-                            {t('common.edit')}
-                          </button>
-                        )}
-                        {canDeleteTarget && (
-                          <button
-                            type="button"
-                            disabled={deleteMutation.isPending}
-                            onClick={() => handleDelete(u)}
-                            className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
-                          >
-                            {t('common.delete')}
-                          </button>
-                        )}
+                            <Icon name="view" size={14} />
+                          </Button>
+                          {canModifyTarget ? (
+                            <Button
+                              variant="secondary"
+                              size="xs"
+                              aria-label={t('common.edit')}
+                              title={t('common.edit')}
+                              onClick={() => openEditModal(u)}
+                            >
+                              <Icon name="edit" size={14} />
+                            </Button>
+                          ) : null}
+                          {canDeleteTarget ? (
+                            <Button
+                              variant="danger-outline"
+                              size="xs"
+                              aria-label={t('common.delete')}
+                              title={t('common.delete')}
+                              disabled={deleteMutation.isPending}
+                              onClick={() => handleDelete(u)}
+                            >
+                              <Icon name="delete" size={14} />
+                            </Button>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -291,7 +310,7 @@ export function UsersPage() {
           </div>
         )}
 
-        {pagination && (
+        {pagination ? (
           <Pagination
             pagination={pagination}
             onPageChange={setPage}
@@ -300,22 +319,18 @@ export function UsersPage() {
               setPage(1);
             }}
           />
-        )}
+        ) : null}
       </div>
 
       {/* View User Modal */}
-      {viewingUser && (
+      {viewingUser ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="w-full max-w-md rounded-xl bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-lg font-bold text-slate-900">{t('users.viewUser')}</h2>
-              <button
-                type="button"
-                onClick={() => setViewingUser(null)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
-              >
+              <Button variant="ghost" size="xs" onClick={() => setViewingUser(null)}>
                 ✕
-              </button>
+              </Button>
             </div>
             <dl className="divide-y divide-slate-100 px-6 py-2 text-sm">
               <div className="flex justify-between py-3">
@@ -362,112 +377,71 @@ export function UsersPage() {
               </div>
             </dl>
             <div className="flex justify-end border-t border-slate-200 px-6 py-4">
-              <button
-                type="button"
-                onClick={() => setViewingUser(null)}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-              >
+              <Button variant="secondary" onClick={() => setViewingUser(null)}>
                 {t('common.cancel')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* Edit User Modal */}
-      {editingUser && (
+      {editingUser ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-lg font-bold text-slate-900">{t('users.editUser')}</h2>
-              <button
-                type="button"
-                onClick={() => setEditingUser(null)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
-              >
+              <Button variant="ghost" size="xs" onClick={() => setEditingUser(null)}>
                 ✕
-              </button>
+              </Button>
             </div>
 
             <form onSubmit={handleEditSubmit} className="space-y-4 p-6">
-              {editError && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                  {editError}
-                </div>
-              )}
+              {editError ? <Alert variant="error">{editError}</Alert> : null}
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">
-                    {t('profile.firstName')} *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editFirstName}
-                    onChange={(e) => setEditFirstName(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">
-                    {t('profile.lastName')} *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editLastName}
-                    onChange={(e) => setEditLastName(e.target.value)}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  {t('profile.email')} *
-                </label>
-                <input
-                  type="email"
+                <Input
+                  type="text"
                   required
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  label={`${t('profile.firstName')} *`}
+                  value={editFirstName}
+                  onChange={(e) => setEditFirstName(e.target.value)}
+                />
+                <Input
+                  type="text"
+                  required
+                  label={`${t('profile.lastName')} *`}
+                  value={editLastName}
+                  onChange={(e) => setEditLastName(e.target.value)}
                 />
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">
-                    {t('profile.role')}
-                  </label>
-                  <select
-                    value={editRoleId}
-                    onChange={(e) => setEditRoleId(e.target.value)}
-                    disabled={editingUser.role === 'ROOT'}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none disabled:bg-slate-100"
-                  >
-                    {selectableRoles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <Input
+                type="email"
+                required
+                label={`${t('profile.email')} *`}
+                value={editEmail}
+                onChange={(e) => setEditEmail(e.target.value)}
+              />
 
-                <div>
-                  <label className="block text-xs font-medium text-slate-700">
-                    {t('common.language')}
-                  </label>
-                  <select
-                    value={editLanguage}
-                    onChange={(e) => setEditLanguage(e.target.value as SupportedLanguage)}
-                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                  >
-                    <option value="en">English</option>
-                    <option value="gu">ગુજરાતી</option>
-                  </select>
-                </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <Select
+                  label={t('profile.role')}
+                  value={editRoleId}
+                  onChange={(e) => setEditRoleId(e.target.value)}
+                  disabled={editingUser.role === 'ROOT'}
+                  options={selectableRoles.map((r) => ({ value: r.id, label: r.name }))}
+                />
+
+                <Select
+                  label={t('common.language')}
+                  value={editLanguage}
+                  onChange={(e) => setEditLanguage(e.target.value as SupportedLanguage)}
+                  options={[
+                    { value: 'en', label: 'English' },
+                    { value: 'gu', label: 'ગુજરાતી' },
+                  ]}
+                />
               </div>
 
               <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
@@ -482,26 +456,17 @@ export function UsersPage() {
               </label>
 
               <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setEditingUser(null)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
+                <Button variant="secondary" onClick={() => setEditingUser(null)}>
                   {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={updateMutation.isPending}
-                  className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-                >
+                </Button>
+                <Button type="submit" isLoading={updateMutation.isPending}>
                   {updateMutation.isPending ? t('common.loading') : t('common.save')}
-                </button>
+                </Button>
               </div>
             </form>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
-

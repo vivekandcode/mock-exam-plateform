@@ -6,6 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { AxiosError } from 'axios';
 import { loginSchema, type LoginInput } from '@mock-exam/validations';
 import { useAuth } from '../../store/AuthContext';
+import { Alert } from '../../components/ui/Alert';
+import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Input';
 
 export function LoginPage() {
   const { t } = useTranslation();
@@ -45,55 +48,34 @@ export function LoginPage() {
       <h1 className="text-2xl font-bold text-slate-900">{t('authentication.loginTitle')}</h1>
       <p className="mt-1 text-sm text-slate-600">{t('authentication.loginSubtitle')}</p>
 
-      {serverError && (
-        <div
-          role="alert"
-          className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
+      {serverError ? (
+        <Alert variant="error" className="mt-4">
           {serverError}
-        </div>
-      )}
+        </Alert>
+      ) : null}
 
       <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
-        <div>
-          <label htmlFor="login-email" className="block text-sm font-medium text-slate-700">
-            {t('authentication.email')}
-          </label>
-          <input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            {...register('email')}
-            className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-          />
-          {errors.email && (
-            <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>
-          )}
-        </div>
+        <Input
+          id="login-email"
+          type="email"
+          autoComplete="email"
+          label={t('authentication.email')}
+          error={errors.email?.message}
+          {...register('email')}
+        />
 
-        <div>
-          <label htmlFor="login-password" className="block text-sm font-medium text-slate-700">
-            {t('authentication.password')}
-          </label>
-          <input
-            id="login-password"
-            type="password"
-            autoComplete="current-password"
-            {...register('password')}
-            className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-          />
-          {errors.password && (
-            <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
-          )}
-        </div>
+        <Input
+          id="login-password"
+          type="password"
+          autoComplete="current-password"
+          label={t('authentication.password')}
+          error={errors.password?.message}
+          {...register('password')}
+        />
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        <Button type="submit" size="lg" fullWidth isLoading={isSubmitting}>
           {isSubmitting ? t('common.loading') : t('authentication.signIn')}
-        </button>
+        </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-600">

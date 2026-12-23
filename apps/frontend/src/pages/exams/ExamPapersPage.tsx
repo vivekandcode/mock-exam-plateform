@@ -5,6 +5,11 @@ import { useTranslation } from 'react-i18next';
 import { examsService } from '../../services/exams.service';
 import { useAuth } from '../../store/AuthContext';
 import { Pagination } from '../../components/Pagination';
+import { Button } from '../../components/ui/Button';
+import { Icon } from '../../components/ui/Icon';
+import { Input } from '../../components/ui/Input';
+import { PageLoader } from '../../components/ui/PageLoader';
+import { Select } from '../../components/ui/Select';
 
 export function ExamPapersPage() {
   const { t, i18n } = useTranslation();
@@ -57,18 +62,18 @@ export function ExamPapersPage() {
         <h1 className="text-2xl font-bold text-slate-900">
           {isAdminOrRoot ? t('navigation.exams') : t('navigation.myExamPapers')}
         </h1>
-        {canCreate && (
+        {canCreate ? (
           <Link
             to="/exams/new"
             className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700"
           >
             + {t('exams.createNew')}
           </Link>
-        )}
+        ) : null}
       </div>
 
       <div className="flex flex-wrap gap-3">
-        <input
+        <Input
           type="text"
           value={search}
           onChange={(e) => {
@@ -76,27 +81,28 @@ export function ExamPapersPage() {
             setPage(1);
           }}
           placeholder={t('common.search')}
-          className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+          wrapperClassName="w-full max-w-xs"
         />
-        <select
+        <Select
           value={status}
           onChange={(e) => {
             setStatus(e.target.value);
             setPage(1);
           }}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-        >
-          <option value="">All statuses</option>
-          <option value="DRAFT">DRAFT</option>
-          <option value="SELF_PUBLISHED">SELF_PUBLISHED</option>
-          <option value="PUBLISHED">PUBLISHED</option>
-          <option value="ARCHIVED">ARCHIVED</option>
-        </select>
+          className="w-auto"
+          options={[
+            { value: '', label: 'All statuses' },
+            { value: 'DRAFT', label: 'DRAFT' },
+            { value: 'SELF_PUBLISHED', label: 'SELF_PUBLISHED' },
+            { value: 'PUBLISHED', label: 'PUBLISHED' },
+            { value: 'ARCHIVED', label: 'ARCHIVED' },
+          ]}
+        />
       </div>
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
         {isLoading ? (
-          <p className="p-6 text-sm text-slate-500">{t('common.loading')}</p>
+          <PageLoader />
         ) : exams.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">
             {isAdminOrRoot ? t('exams.noExamsAvailable') : t('exams.noOwnExams')}
@@ -146,24 +152,30 @@ export function ExamPapersPage() {
                       <td className="px-4 py-3 text-slate-600">{exam.durationMinutes} min</td>
                       <td className="px-4 py-3 text-slate-600">{exam.totalMarks}</td>
                       <td className="px-4 py-3 text-slate-600">{exam.questionCount ?? 0}</td>
-                      <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
-                        {canUpdateExam && (
-                          <Link
-                            to={`/exams/${exam.id}/edit`}
-                            className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                          >
-                            {t('common.edit')}
-                          </Link>
-                        )}
-                        {canDeleteExam && (
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(exam.id)}
-                            className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
-                          >
-                            {t('common.delete')}
-                          </button>
-                        )}
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-2">
+                          {canUpdateExam ? (
+                            <Link
+                              to={`/exams/${exam.id}/edit`}
+                              aria-label={t('common.edit')}
+                              title={t('common.edit')}
+                              className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white p-1.5 text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                            >
+                              <Icon name="edit" size={14} />
+                            </Link>
+                          ) : null}
+                          {canDeleteExam ? (
+                            <Button
+                              variant="danger-outline"
+                              size="xs"
+                              aria-label={t('common.delete')}
+                              title={t('common.delete')}
+                              onClick={() => handleDelete(exam.id)}
+                            >
+                              <Icon name="delete" size={14} />
+                            </Button>
+                          ) : null}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -172,7 +184,7 @@ export function ExamPapersPage() {
             </table>
           </div>
         )}
-        {pagination && (
+        {pagination ? (
           <Pagination
             pagination={pagination}
             onPageChange={setPage}
@@ -181,7 +193,7 @@ export function ExamPapersPage() {
               setPage(1);
             }}
           />
-        )}
+        ) : null}
       </div>
     </div>
   );

@@ -6,6 +6,11 @@ import type {
   PermanentDeleteExamResultDto,
 } from '@mock-exam/shared-types';
 import { Pagination } from '../../components/Pagination';
+import { Alert } from '../../components/ui/Alert';
+import { Button } from '../../components/ui/Button';
+import { Icon } from '../../components/ui/Icon';
+import { Input } from '../../components/ui/Input';
+import { PageLoader } from '../../components/ui/PageLoader';
 import { examsService } from '../../services/exams.service';
 import { useAuth } from '../../store/AuthContext';
 
@@ -107,11 +112,7 @@ export function DeletedExamsPage() {
   };
 
   if (!isAdminOrRoot) {
-    return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-        {t('errors.unauthorized')}
-      </div>
-    );
+    return <Alert variant="error">{t('errors.unauthorized')}</Alert>;
   }
 
   return (
@@ -123,51 +124,36 @@ export function DeletedExamsPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="text"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t('deletedExams.searchPlaceholder')}
-          className="w-full max-w-sm rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none"
-        />
-      </div>
+      <Input
+        type="text"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder={t('deletedExams.searchPlaceholder')}
+        wrapperClassName="w-full max-w-sm"
+      />
 
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          {error}
-        </div>
-      )}
+      {error ? <Alert variant="error">{error}</Alert> : null}
 
-      {lastResult && (
-        <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <div>
-            <div className="font-semibold">
-              {t('deletedExams.deleteSuccessTitle', { title: lastResult.title })}
-            </div>
-            <div className="mt-1 text-xs text-emerald-700">
-              {t('deletedExams.deleteSuccessSummary', {
-                questions: lastResult.summary.deletedQuestionsCount,
-                preserved: lastResult.summary.preservedSharedQuestionsCount,
-                attempts: lastResult.summary.deletedAttemptsCount,
-                results: lastResult.summary.deletedResultsCount,
-                images: lastResult.summary.deletedImagesCount,
-              })}
-            </div>
+      {lastResult ? (
+        <Alert variant="success" onDismiss={() => setLastResult(null)}>
+          <div className="font-semibold">
+            {t('deletedExams.deleteSuccessTitle', { title: lastResult.title })}
           </div>
-          <button
-            type="button"
-            onClick={() => setLastResult(null)}
-            className="rounded-md px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
-          >
-            ✕
-          </button>
-        </div>
-      )}
+          <div className="mt-1 text-xs opacity-90">
+            {t('deletedExams.deleteSuccessSummary', {
+              questions: lastResult.summary.deletedQuestionsCount,
+              preserved: lastResult.summary.preservedSharedQuestionsCount,
+              attempts: lastResult.summary.deletedAttemptsCount,
+              results: lastResult.summary.deletedResultsCount,
+              images: lastResult.summary.deletedImagesCount,
+            })}
+          </div>
+        </Alert>
+      ) : null}
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-500">{t('common.loading')}</div>
+          <PageLoader />
         ) : exams.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-500">{t('deletedExams.empty')}</div>
         ) : (
@@ -193,13 +179,15 @@ export function DeletedExamsPage() {
                       <td className="px-4 py-3 text-slate-700">{exam.questionCount ?? 0}</td>
                       <td className="px-4 py-3 text-slate-600">{formatDate(exam.deletedAt)}</td>
                       <td className="px-4 py-3 text-right">
-                        <button
-                          type="button"
+                        <Button
+                          variant="danger-outline"
+                          size="xs"
+                          aria-label={t('deletedExams.deletePermanently')}
+                          title={t('deletedExams.deletePermanently')}
                           onClick={() => setDeleteTarget(exam)}
-                          className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition-colors hover:bg-red-100"
                         >
-                          {t('deletedExams.deletePermanently')}
-                        </button>
+                          <Icon name="delete" size={14} />
+                        </Button>
                       </td>
                     </tr>
                   ))}
@@ -216,7 +204,7 @@ export function DeletedExamsPage() {
         )}
       </div>
 
-      {deleteTarget && (
+      {deleteTarget ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
           onClick={() => !deleting && setDeleteTarget(null)}
@@ -231,32 +219,29 @@ export function DeletedExamsPage() {
             <p className="mt-2 text-sm text-slate-600">
               {t('deletedExams.confirmBody', { title: getExamTitle(deleteTarget) })}
             </p>
-            <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+            <Alert variant="error" className="mt-3 p-3 text-xs">
               {t('deletedExams.confirmWarning')}
-            </div>
+            </Alert>
 
             <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
               >
                 {t('common.cancel')}
-              </button>
-              <button
-                type="button"
-                disabled={deleting}
+              </Button>
+              <Button
+                variant="danger"
+                isLoading={deleting}
                 onClick={() => void handleConfirmPermanentDelete()}
-                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-60"
               >
                 {deleting ? t('deletedExams.deleting') : t('deletedExams.deletePermanently')}
-              </button>
+              </Button>
             </div>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
-

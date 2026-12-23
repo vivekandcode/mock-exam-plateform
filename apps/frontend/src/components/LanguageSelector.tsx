@@ -1,6 +1,7 @@
 import type { ChangeEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SUPPORTED_LANGUAGES } from '../i18n';
+import { Select } from './ui/Select';
 
 interface LanguageSelectorProps {
   id?: string;
@@ -51,19 +52,14 @@ export function LanguageSelector({
           {t('common.selectLanguage')}
         </label>
       )}
-      <select
+      <Select
         id={id}
         value={currentLanguage}
         onChange={handleChange}
         aria-label={t('common.selectLanguage')}
-        className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm font-medium text-slate-700 shadow-xs transition-colors hover:border-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-      >
-        {availableOptions.map((lang) => (
-          <option key={lang.code} value={lang.code}>
-            {lang.label}
-          </option>
-        ))}
-      </select>
+        className="w-auto py-1.5 pl-2.5 font-medium text-slate-700 shadow-xs"
+        options={availableOptions.map((lang) => ({ value: lang.code, label: lang.label }))}
+      />
     </div>
   );
 }

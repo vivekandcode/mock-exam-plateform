@@ -6,6 +6,13 @@ import type { NoticeDto } from '@mock-exam/shared-types';
 import { noticesService } from '../../services/notices.service';
 import { useAuth } from '../../store/AuthContext';
 import { Pagination } from '../../components/Pagination';
+import { Alert } from '../../components/ui/Alert';
+import { Button } from '../../components/ui/Button';
+import { Icon } from '../../components/ui/Icon';
+import { Input } from '../../components/ui/Input';
+import { PageLoader } from '../../components/ui/PageLoader';
+import { Select } from '../../components/ui/Select';
+import { Textarea } from '../../components/ui/Textarea';
 
 export function NoticesPage() {
   const { t } = useTranslation();
@@ -85,11 +92,7 @@ export function NoticesPage() {
   });
 
   if (!canManage) {
-    return (
-      <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-        {t('errors.unauthorized')}
-      </div>
-    );
+    return <Alert variant="error">{t('errors.unauthorized')}</Alert>;
   }
 
   const openCreateModal = () => {
@@ -129,18 +132,12 @@ export function NoticesPage() {
           <h1 className="text-2xl font-bold text-slate-900">{t('notices.title')}</h1>
           <p className="text-sm text-slate-600">{t('notices.subtitle')}</p>
         </div>
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700"
-        >
-          + {t('notices.createNew')}
-        </button>
+        <Button onClick={openCreateModal}>+ {t('notices.createNew')}</Button>
       </div>
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3">
-        <input
+        <Input
           type="text"
           value={search}
           onChange={(e) => {
@@ -148,26 +145,27 @@ export function NoticesPage() {
             setPage(1);
           }}
           placeholder={t('common.search')}
-          className="w-full max-w-xs rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+          wrapperClassName="w-full max-w-xs"
         />
-        <select
+        <Select
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value);
             setPage(1);
           }}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-        >
-          <option value="">{t('users.allStatuses')}</option>
-          <option value="true">{t('users.active')}</option>
-          <option value="false">{t('users.inactive')}</option>
-        </select>
+          className="w-auto"
+          options={[
+            { value: '', label: t('users.allStatuses') },
+            { value: 'true', label: t('users.active') },
+            { value: 'false', label: t('users.inactive') },
+          ]}
+        />
       </div>
 
       {/* List */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
         {isLoading ? (
-          <p className="p-6 text-sm text-slate-500">{t('common.loading')}</p>
+          <PageLoader />
         ) : notices.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">{t('notices.empty')}</p>
         ) : (
@@ -180,11 +178,11 @@ export function NoticesPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-sm font-bold text-slate-900">{notice.title}</h2>
-                    {notice.isPinned && (
+                    {notice.isPinned ? (
                       <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
                         {t('notices.pinned')}
                       </span>
-                    )}
+                    ) : null}
                     <span
                       className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
                         notice.isActive
@@ -204,31 +202,35 @@ export function NoticesPage() {
                 </div>
 
                 <div className="flex gap-2">
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    aria-label={t('common.edit')}
+                    title={t('common.edit')}
                     onClick={() => openEditModal(notice)}
-                    className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    {t('common.edit')}
-                  </button>
-                  <button
-                    type="button"
+                    <Icon name="edit" size={14} />
+                  </Button>
+                  <Button
+                    variant="danger-outline"
+                    size="xs"
+                    aria-label={t('common.delete')}
+                    title={t('common.delete')}
                     onClick={() => {
                       if (window.confirm(`Delete notice "${notice.title}"?`)) {
                         deleteMutation.mutate(notice.id);
                       }
                     }}
-                    className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
                   >
-                    {t('common.delete')}
-                  </button>
+                    <Icon name="delete" size={14} />
+                  </Button>
                 </div>
               </div>
             ))}
           </div>
         )}
 
-        {pagination && (
+        {pagination ? (
           <Pagination
             pagination={pagination}
             onPageChange={setPage}
@@ -237,58 +239,40 @@ export function NoticesPage() {
               setPage(1);
             }}
           />
-        )}
+        ) : null}
       </div>
 
       {/* Create / Edit Modal */}
-      {modalOpen && (
+      {modalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-lg font-bold text-slate-900">
                 {editingNotice ? t('notices.editNotice') : t('notices.createNew')}
               </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
-              >
+              <Button variant="ghost" size="xs" onClick={() => setModalOpen(false)}>
                 ✕
-              </button>
+              </Button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 p-6">
-              {formError && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                  {formError}
-                </div>
-              )}
+              {formError ? <Alert variant="error">{formError}</Alert> : null}
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  {t('notices.noticeTitle')} *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
+              <Input
+                type="text"
+                required
+                label={`${t('notices.noticeTitle')} *`}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  {t('notices.content')} *
-                </label>
-                <textarea
-                  rows={4}
-                  required
-                  value={content}
-                  onChange={(e) => setContent(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
+              <Textarea
+                rows={4}
+                required
+                label={`${t('notices.content')} *`}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+              />
 
               <div className="flex flex-wrap gap-5">
                 <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
@@ -309,7 +293,7 @@ export function NoticesPage() {
                   />
                   {t('users.active')}
                 </label>
-                {!editingNotice && (
+                {!editingNotice ? (
                   <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
                     <input
                       type="checkbox"
@@ -319,30 +303,21 @@ export function NoticesPage() {
                     />
                     {t('notices.notifyUsers')}
                   </label>
-                )}
+                ) : null}
               </div>
 
               <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
+                <Button variant="secondary" onClick={() => setModalOpen(false)}>
                   {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={saveMutation.isPending}
-                  className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-                >
+                </Button>
+                <Button type="submit" isLoading={saveMutation.isPending}>
                   {saveMutation.isPending ? t('common.loading') : t('common.save')}
-                </button>
+                </Button>
               </div>
             </form>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
-

@@ -5,6 +5,12 @@ import { AxiosError } from 'axios';
 import type { FeedbackReportStatus, FeedbackReportType } from '@mock-exam/shared-types';
 import { reportsService } from '../../services/reports.service';
 import { Pagination } from '../../components/Pagination';
+import { Alert } from '../../components/ui/Alert';
+import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Input';
+import { PageLoader } from '../../components/ui/PageLoader';
+import { Select } from '../../components/ui/Select';
+import { Textarea } from '../../components/ui/Textarea';
 
 function getStatusBadgeClass(status: FeedbackReportStatus): string {
   switch (status) {
@@ -89,52 +95,52 @@ export function MyReportsPage() {
           <h1 className="text-2xl font-bold text-slate-900">{t('reports.myTitle')}</h1>
           <p className="text-sm text-slate-600">{t('reports.mySubtitle')}</p>
         </div>
-        <button
-          type="button"
+        <Button
           onClick={() => {
             setFormError(null);
             setModalOpen(true);
           }}
-          className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-xs hover:bg-indigo-700"
         >
           + {t('reports.createNew')}
-        </button>
+        </Button>
       </div>
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3">
-        <select
+        <Select
           value={typeFilter}
           onChange={(e) => {
             setTypeFilter(e.target.value);
             setPage(1);
           }}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-        >
-          <option value="">{t('reports.allTypes')}</option>
-          <option value="BUG">{t('reports.typeBug')}</option>
-          <option value="IMPROVEMENT">{t('reports.typeImprovement')}</option>
-        </select>
-        <select
+          className="w-auto"
+          options={[
+            { value: '', label: t('reports.allTypes') },
+            { value: 'BUG', label: t('reports.typeBug') },
+            { value: 'IMPROVEMENT', label: t('reports.typeImprovement') },
+          ]}
+        />
+        <Select
           value={statusFilter}
           onChange={(e) => {
             setStatusFilter(e.target.value);
             setPage(1);
           }}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-        >
-          <option value="">{t('users.allStatuses')}</option>
-          <option value="NOT_REVIEWED">{t('reports.statusNotReviewed')}</option>
-          <option value="IN_PROGRESS">{t('reports.statusInProgress')}</option>
-          <option value="CONSIDERED_FOR_FUTURE">{t('reports.statusConsidered')}</option>
-          <option value="REJECTED">{t('reports.statusRejected')}</option>
-        </select>
+          className="w-auto"
+          options={[
+            { value: '', label: t('users.allStatuses') },
+            { value: 'NOT_REVIEWED', label: t('reports.statusNotReviewed') },
+            { value: 'IN_PROGRESS', label: t('reports.statusInProgress') },
+            { value: 'CONSIDERED_FOR_FUTURE', label: t('reports.statusConsidered') },
+            { value: 'REJECTED', label: t('reports.statusRejected') },
+          ]}
+        />
       </div>
 
       {/* List */}
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
         {isLoading ? (
-          <p className="p-6 text-sm text-slate-500">{t('common.loading')}</p>
+          <PageLoader />
         ) : reports.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">{t('reports.emptyUser')}</p>
         ) : (
@@ -170,27 +176,27 @@ export function MyReportsPage() {
 
                 <p className="whitespace-pre-line text-sm text-slate-600">{report.description}</p>
 
-                {report.adminResponse && (
+                {report.adminResponse ? (
                   <div className="rounded-lg border border-indigo-100 bg-indigo-50/50 p-3.5 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-indigo-900">
                       <span>{t('reports.adminResponse')}</span>
-                      {report.respondedAt && (
+                      {report.respondedAt ? (
                         <span className="font-normal text-slate-500">
                           {new Date(report.respondedAt).toLocaleString()}
                         </span>
-                      )}
+                      ) : null}
                     </div>
                     <p className="mt-1 whitespace-pre-line text-slate-700">
                       {report.adminResponse}
                     </p>
                   </div>
-                )}
+                ) : null}
               </article>
             ))}
           </div>
         )}
 
-        {pagination && (
+        {pagination ? (
           <Pagination
             pagination={pagination}
             onPageChange={setPage}
@@ -199,108 +205,71 @@ export function MyReportsPage() {
               setPage(1);
             }}
           />
-        )}
+        ) : null}
       </div>
 
       {/* Create Modal */}
-      {modalOpen && (
+      {modalOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
           <div className="w-full max-w-lg rounded-xl bg-white shadow-xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
               <h2 className="text-lg font-bold text-slate-900">{t('reports.createNew')}</h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
-              >
+              <Button variant="ghost" size="xs" onClick={() => setModalOpen(false)}>
                 ✕
-              </button>
+              </Button>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4 p-6">
-              {formError && (
-                <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                  {formError}
-                </div>
-              )}
+              {formError ? <Alert variant="error">{formError}</Alert> : null}
 
               <div>
-                <label className="block text-xs font-medium text-slate-700">
+                <span className="block text-sm font-medium text-slate-700">
                   {t('reports.type')} *
-                </label>
+                </span>
                 <div className="mt-1.5 grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
+                  <Button
+                    variant={type === 'BUG' ? 'primary' : 'secondary'}
                     onClick={() => setType('BUG')}
-                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
-                      type === 'BUG'
-                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
                   >
                     {t('reports.typeBug')}
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant={type === 'IMPROVEMENT' ? 'primary' : 'secondary'}
                     onClick={() => setType('IMPROVEMENT')}
-                    className={`rounded-lg border px-3 py-2 text-sm font-medium transition-colors ${
-                      type === 'IMPROVEMENT'
-                        ? 'border-indigo-600 bg-indigo-50 text-indigo-700'
-                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
                   >
                     {t('reports.typeImprovement')}
-                  </button>
+                  </Button>
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  {t('reports.reportTitle')} *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
+              <Input
+                type="text"
+                required
+                label={`${t('reports.reportTitle')} *`}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
 
-              <div>
-                <label className="block text-xs font-medium text-slate-700">
-                  {t('reports.description')} *
-                </label>
-                <textarea
-                  rows={5}
-                  required
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
+              <Textarea
+                rows={5}
+                required
+                label={`${t('reports.description')} *`}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
 
               <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                >
+                <Button variant="secondary" onClick={() => setModalOpen(false)}>
                   {t('common.cancel')}
-                </button>
-                <button
-                  type="submit"
-                  disabled={createMutation.isPending}
-                  className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-                >
+                </Button>
+                <Button type="submit" isLoading={createMutation.isPending}>
                   {createMutation.isPending ? t('common.loading') : t('common.submit')}
-                </button>
+                </Button>
               </div>
             </form>
           </div>
         </div>
-      )}
+      ) : null}
     </div>
   );
 }
-

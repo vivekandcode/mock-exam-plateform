@@ -4,6 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { attemptsService } from '../../services/attempts.service';
 import { Pagination } from '../../components/Pagination';
+import { Button } from '../../components/ui/Button';
+import { PageLoader } from '../../components/ui/PageLoader';
 import { openExamWindow } from '../../utils/openExamWindow';
 
 export function MyAttemptsPage() {
@@ -33,7 +35,7 @@ export function MyAttemptsPage() {
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
         {historyLoading ? (
-          <p className="p-6 text-sm text-slate-500">{t('common.loading')}</p>
+          <PageLoader />
         ) : history.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">{t('examSession.noAttempts')}</p>
         ) : (
@@ -79,19 +81,19 @@ export function MyAttemptsPage() {
                       <td className="px-4 py-3 text-xs text-slate-500">
                         {new Date(item.startedAt).toLocaleString()}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
                         {item.status === 'IN_PROGRESS' ? (
-                          <button
-                            type="button"
+                          <Button
+                            size="xs"
+                            className="whitespace-nowrap bg-amber-600 hover:bg-amber-700 focus-visible:ring-amber-500"
                             onClick={() => openExamWindow(`/exam-session/attempt/${item.id}`)}
-                            className="rounded-md bg-amber-600 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-700"
                           >
                             {t('examSession.resumeExam')}
-                          </button>
+                          </Button>
                         ) : (
                           <Link
                             to={`/my-exams/attempts/${item.id}/result`}
-                            className="inline-block rounded-md border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="inline-flex items-center justify-center whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium leading-none text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
                           >
                             {t('examSession.viewResult')}
                           </Link>
@@ -105,7 +107,7 @@ export function MyAttemptsPage() {
           </div>
         )}
 
-        {historyPagination && (
+        {historyPagination ? (
           <Pagination
             pagination={historyPagination}
             onPageChange={setHistoryPage}
@@ -114,9 +116,8 @@ export function MyAttemptsPage() {
               setHistoryPage(1);
             }}
           />
-        )}
+        ) : null}
       </div>
     </div>
   );
 }
-

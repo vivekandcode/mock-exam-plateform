@@ -1,5 +1,8 @@
+import { memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PaginationMeta } from '@mock-exam/shared-types';
+import { Button } from './ui/Button';
+import { Select } from './ui/Select';
 
 interface PaginationProps {
   pagination: PaginationMeta;
@@ -8,11 +11,13 @@ interface PaginationProps {
   limitOptions?: number[];
 }
 
-export function Pagination({
+const DEFAULT_LIMIT_OPTIONS = [10, 20, 50];
+
+export const Pagination = memo(function Pagination({
   pagination,
   onPageChange,
   onLimitChange,
-  limitOptions = [10, 20, 50],
+  limitOptions = DEFAULT_LIMIT_OPTIONS,
 }: PaginationProps) {
   const { t } = useTranslation();
   const { page, limit, total, totalPages } = pagination;
@@ -26,45 +31,40 @@ export function Pagination({
     <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-xs text-slate-600">
       <div className="flex items-center gap-3">
         <span>{t('pagination.showing', { start, end, total })}</span>
-        {onLimitChange && (
+        {onLimitChange ? (
           <label className="inline-flex items-center gap-1.5">
             <span>{t('pagination.perPage')}</span>
-            <select
+            <Select
               value={limit}
               onChange={(e) => onLimitChange(Number(e.target.value))}
-              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs focus:border-indigo-500 focus:outline-none"
-            >
-              {limitOptions.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
+              className="w-auto rounded-md py-1 pl-2 pr-8 text-xs"
+              options={limitOptions.map((opt) => ({ value: opt, label: String(opt) }))}
+            />
           </label>
-        )}
+        ) : null}
       </div>
 
       <div className="flex items-center gap-2">
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="xs"
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
-          className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {t('pagination.previous')}
-        </button>
+        </Button>
         <span className="px-1 font-medium text-slate-700">
           {t('pagination.pageOf', { page, totalPages })}
         </span>
-        <button
-          type="button"
+        <Button
+          variant="secondary"
+          size="xs"
           disabled={page >= totalPages}
           onClick={() => onPageChange(page + 1)}
-          className="rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
         >
           {t('pagination.next')}
-        </button>
+        </Button>
       </div>
     </div>
   );
-}
+});

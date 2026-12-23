@@ -6,6 +6,9 @@ import { useTranslation } from 'react-i18next';
 import { AxiosError } from 'axios';
 import { registerSchema, type RegisterInput } from '@mock-exam/validations';
 import { useAuth } from '../../store/AuthContext';
+import { Alert } from '../../components/ui/Alert';
+import { Button } from '../../components/ui/Button';
+import { Input } from '../../components/ui/Input';
 
 export function RegisterPage() {
   const { t } = useTranslation();
@@ -49,108 +52,63 @@ export function RegisterPage() {
       <h1 className="text-2xl font-bold text-slate-900">{t('authentication.registerTitle')}</h1>
       <p className="mt-1 text-sm text-slate-600">{t('authentication.registerSubtitle')}</p>
 
-      {serverError && (
-        <div
-          role="alert"
-          className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
+      {serverError ? (
+        <Alert variant="error" className="mt-4">
           {serverError}
-        </div>
-      )}
+        </Alert>
+      ) : null}
 
       <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-4" noValidate>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="register-first-name" className="block text-sm font-medium text-slate-700">
-              {t('profile.firstName')}
-            </label>
-            <input
-              id="register-first-name"
-              type="text"
-              autoComplete="given-name"
-              {...register('firstName')}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-            />
-            {errors.firstName && (
-              <p className="mt-1 text-xs text-red-600">{errors.firstName.message}</p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="register-last-name" className="block text-sm font-medium text-slate-700">
-              {t('profile.lastName')}
-            </label>
-            <input
-              id="register-last-name"
-              type="text"
-              autoComplete="family-name"
-              {...register('lastName')}
-              className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-            />
-            {errors.lastName && (
-              <p className="mt-1 text-xs text-red-600">{errors.lastName.message}</p>
-            )}
-          </div>
-        </div>
-
-        <div>
-          <label htmlFor="register-email" className="block text-sm font-medium text-slate-700">
-            {t('authentication.email')}
-          </label>
-          <input
-            id="register-email"
-            type="email"
-            autoComplete="email"
-            {...register('email')}
-            className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          <Input
+            id="register-first-name"
+            type="text"
+            autoComplete="given-name"
+            label={t('profile.firstName')}
+            error={errors.firstName?.message}
+            {...register('firstName')}
           />
-          {errors.email && (
-            <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>
-          )}
-        </div>
 
-        <div>
-          <label htmlFor="register-password" className="block text-sm font-medium text-slate-700">
-            {t('authentication.password')}
-          </label>
-          <input
-            id="register-password"
-            type="password"
-            autoComplete="new-password"
-            {...register('password')}
-            className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+          <Input
+            id="register-last-name"
+            type="text"
+            autoComplete="family-name"
+            label={t('profile.lastName')}
+            error={errors.lastName?.message}
+            {...register('lastName')}
           />
-          {errors.password && (
-            <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>
-          )}
         </div>
 
-        <div>
-          <label
-            htmlFor="register-confirm-password"
-            className="block text-sm font-medium text-slate-700"
-          >
-            {t('authentication.confirmPassword')}
-          </label>
-          <input
-            id="register-confirm-password"
-            type="password"
-            autoComplete="new-password"
-            {...register('confirmPassword')}
-            className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-xs focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
-          />
-          {errors.confirmPassword && (
-            <p className="mt-1 text-xs text-red-600">{errors.confirmPassword.message}</p>
-          )}
-        </div>
+        <Input
+          id="register-email"
+          type="email"
+          autoComplete="email"
+          label={t('authentication.email')}
+          error={errors.email?.message}
+          {...register('email')}
+        />
 
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-        >
+        <Input
+          id="register-password"
+          type="password"
+          autoComplete="new-password"
+          label={t('authentication.password')}
+          error={errors.password?.message}
+          {...register('password')}
+        />
+
+        <Input
+          id="register-confirm-password"
+          type="password"
+          autoComplete="new-password"
+          label={t('authentication.confirmPassword')}
+          error={errors.confirmPassword?.message}
+          {...register('confirmPassword')}
+        />
+
+        <Button type="submit" size="lg" fullWidth isLoading={isSubmitting}>
           {isSubmitting ? t('common.loading') : t('authentication.createAccount')}
-        </button>
+        </Button>
       </form>
 
       <p className="mt-6 text-center text-sm text-slate-600">

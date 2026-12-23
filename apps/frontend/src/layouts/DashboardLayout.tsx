@@ -20,11 +20,26 @@ export function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(() => ({
     '/my-exams': location.pathname.startsWith('/my-exams'),
+    '/admin-menu':
+      location.pathname.startsWith('/users') ||
+      location.pathname.startsWith('/admin/deleted-exams') ||
+      location.pathname.startsWith('/admin/notices') ||
+      location.pathname.startsWith('/admin/reports') ||
+      location.pathname.startsWith('/admin/permissions'),
   }));
 
   useEffect(() => {
     if (location.pathname.startsWith('/my-exams')) {
       setExpandedGroups((prev) => (prev['/my-exams'] ? prev : { ...prev, '/my-exams': true }));
+    }
+    if (
+      location.pathname.startsWith('/users') ||
+      location.pathname.startsWith('/admin/deleted-exams') ||
+      location.pathname.startsWith('/admin/notices') ||
+      location.pathname.startsWith('/admin/reports') ||
+      location.pathname.startsWith('/admin/permissions')
+    ) {
+      setExpandedGroups((prev) => (prev['/admin-menu'] ? prev : { ...prev, '/admin-menu': true }));
     }
   }, [location.pathname]);
 
@@ -35,16 +50,39 @@ export function DashboardLayout() {
   const canAccess = (perm?: string) => !perm || hasPermission(perm);
   const isAdminOrRoot = user?.role === 'ADMIN' || user?.role === 'ROOT';
 
+  const adminChildren = [
+    {
+      to: '/users',
+      label: t('navigation.users'),
+      show: canAccess('users:read'),
+    },
+    {
+      to: '/admin/deleted-exams',
+      label: t('navigation.deletedExams'),
+      show: isAdminOrRoot,
+    },
+    {
+      to: '/admin/notices',
+      label: t('navigation.notices'),
+      show: canAccess('notices:manage'),
+    },
+    {
+      to: '/admin/reports',
+      label: t('navigation.manageReports'),
+      show: canAccess('reports:manage'),
+    },
+    {
+      to: '/admin/permissions',
+      label: t('navigation.permissions'),
+      show: canAccess('roles:manage'),
+    },
+  ].filter((child) => child.show);
+
   const navItems: NavItem[] = [
     {
       to: isAdminOrRoot ? '/admin' : '/dashboard',
       label: t('navigation.dashboard'),
       show: true,
-    },
-    {
-      to: '/questions',
-      label: t('navigation.examQuestions'),
-      show: canAccess('questions:read'),
     },
     {
       to: '/my-exams',
@@ -67,24 +105,9 @@ export function DashboardLayout() {
       show: hasPermission('exams:read') || hasPermission('exams:read_own'),
     },
     {
-      to: '/admin/deleted-exams',
-      label: t('navigation.deletedExams'),
-      show: isAdminOrRoot,
-    },
-    {
-      to: '/users',
-      label: t('navigation.users'),
-      show: canAccess('users:read'),
-    },
-    {
-      to: '/admin/notices',
-      label: t('navigation.notices'),
-      show: canAccess('notices:manage'),
-    },
-    {
-      to: '/admin/reports',
-      label: t('navigation.manageReports'),
-      show: canAccess('reports:manage'),
+      to: '/questions',
+      label: t('navigation.examQuestions'),
+      show: canAccess('questions:read'),
     },
     {
       to: '/reports',
@@ -92,14 +115,15 @@ export function DashboardLayout() {
       show: true,
     },
     {
-      to: '/admin/permissions',
-      label: t('navigation.permissions'),
-      show: canAccess('roles:manage'),
-    },
-    {
       to: '/settings',
       label: t('navigation.settings'),
       show: true,
+    },
+    {
+      to: '/admin-menu',
+      label: t('navigation.admin'),
+      show: isAdminOrRoot && adminChildren.length > 0,
+      children: adminChildren.map(({ to, label }) => ({ to, label })),
     },
   ].filter((item) => item.show);
 
@@ -145,7 +169,9 @@ export function DashboardLayout() {
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
           {navItems.map((item) => {
             if (item.children && item.children.length > 0) {
-              const isGroupActive = location.pathname.startsWith(item.to);
+              const isGroupActive =
+                location.pathname.startsWith(item.to) ||
+                item.children.some((child) => location.pathname.startsWith(child.to));
               const isExpanded = Boolean(expandedGroups[item.to]);
 
               return (

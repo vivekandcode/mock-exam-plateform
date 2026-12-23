@@ -28,6 +28,7 @@
     "register": "Register",
     "logout": "Logout",
     "dashboard": "Dashboard",
+    "admin": "Admin",
     "adminDashboard": "Admin Dashboard",
     "exams": "Exams",
     "examPapers": "Exam Papers",
