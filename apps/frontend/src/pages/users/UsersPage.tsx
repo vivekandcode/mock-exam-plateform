@@ -74,6 +74,7 @@ export function UsersPage() {
     }) => usersService.updateUser(id, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['users'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
       setEditingUser(null);
       setEditError(null);
     },
@@ -93,6 +94,7 @@ export function UsersPage() {
     mutationFn: (id: string) => usersService.deleteUser(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['users'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
     },
     onError: (err) => {
       if (err instanceof AxiosError) {

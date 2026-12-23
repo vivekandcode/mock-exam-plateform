@@ -45,6 +45,19 @@ export function ExcelImportModal({
 
   if (!open) return null;
 
+  const isUploadComplete = Boolean(
+    result && result.errors.length === 0 && result.importedCount > 0
+  );
+
+  const handleClose = () => {
+    setFile(null);
+    setErrorMsg(null);
+    setResult(null);
+    setProgress(0);
+    setStage('');
+    onClose();
+  };
+
   const handleCopyPrompt = async () => {
     await navigator.clipboard.writeText(AI_CONVERSION_PROMPT);
     setCopied(true);
@@ -106,7 +119,7 @@ export function ExcelImportModal({
           <h2 className="text-lg font-bold text-slate-900">{t('imports.title')}</h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-md p-1 text-slate-500 hover:bg-slate-100"
           >
             ✕
@@ -160,7 +173,14 @@ export function ExcelImportModal({
             <input
               type="file"
               accept=".csv,text/csv"
-              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              disabled={uploading}
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                setResult(null);
+                setErrorMsg(null);
+                setProgress(0);
+                setStage('');
+              }}
               className="mt-2 block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-sm file:mr-4 file:rounded-md file:border-0 file:bg-indigo-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-700"
             />
           </div>
@@ -211,21 +231,33 @@ export function ExcelImportModal({
           )}
 
           <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              {t('common.cancel')}
-            </button>
-            <button
-              type="button"
-              onClick={handleUpload}
-              disabled={uploading || !file}
-              className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-            >
-              {uploading ? t('imports.uploading') : t('imports.uploadButton')}
-            </button>
+            {isUploadComplete ? (
+              <button
+                type="button"
+                onClick={handleClose}
+                className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              >
+                OK
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleUpload}
+                  disabled={uploading || !file}
+                  className="rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  {uploading ? t('imports.uploading') : t('imports.uploadButton')}
+                </button>
+              </>
+            )}
           </div>
         </div>
       </div>

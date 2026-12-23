@@ -13,6 +13,8 @@ import { apiClient } from './api';
 export const attemptsService = {
   async listAvailableExams(params?: {
     search?: string;
+    publishedFrom?: string;
+    publishedTo?: string;
     page?: number;
     limit?: number;
   }): Promise<PaginatedResponse<AvailableExamDto>> {

@@ -1,7 +1,13 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { attemptsService } from '../../services/attempts.service';
+import {
+  FilterButton,
+  type DateRangeValue,
+  type FilterField,
+  type FilterValues,
+} from '../../components/FilterModal';
 import { Pagination } from '../../components/Pagination';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -11,16 +17,36 @@ import { openExamWindow } from '../../utils/openExamWindow';
 export function AvailableExamsPage() {
   const { t, i18n } = useTranslation();
   const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState<FilterValues>({
+    publishDateRange: { from: '', to: '' },
+  });
   const [examPage, setExamPage] = useState(1);
   const [examLimit, setExamLimit] = useState(10);
 
   const lang = i18n.resolvedLanguage === 'gu' ? 'gu' : 'en';
 
+  const publishDateRange = (filters.publishDateRange ?? {}) as DateRangeValue;
+  const publishedFrom = publishDateRange.from || undefined;
+  const publishedTo = publishDateRange.to || undefined;
+
+  const filterFields = useMemo<FilterField[]>(
+    () => [
+      {
+        key: 'publishDateRange',
+        type: 'dateRange',
+        label: t('exams.publishDateRange', 'Publish Date Range'),
+      },
+    ],
+    [t]
+  );
+
   const { data: examsData, isLoading: examsLoading } = useQuery({
-    queryKey: ['available-exams', search, examPage, examLimit],
+    queryKey: ['available-exams', search, publishedFrom, publishedTo, examPage, examLimit],
     queryFn: () =>
       attemptsService.listAvailableExams({
         search: search || undefined,
+        publishedFrom,
+        publishedTo,
         page: examPage,
         limit: examLimit,
       }),
@@ -33,16 +59,26 @@ export function AvailableExamsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-slate-900">{t('examSession.availableExams')}</h1>
-        <Input
-          type="text"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setExamPage(1);
-          }}
-          placeholder={t('common.search')}
-          wrapperClassName="w-full max-w-xs"
-        />
+        <div className="flex w-full items-center gap-2 sm:w-auto">
+          <Input
+            type="text"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setExamPage(1);
+            }}
+            placeholder={t('common.search')}
+            wrapperClassName="w-full sm:w-64"
+          />
+          <FilterButton
+            fields={filterFields}
+            values={filters}
+            onApply={(nextValues) => {
+              setFilters(nextValues);
+              setExamPage(1);
+            }}
+          />
+        </div>
       </div>
 
       {examsLoading ? (

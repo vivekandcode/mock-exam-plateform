@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type {
   ExamPaperDto,
@@ -16,6 +17,7 @@ import { useAuth } from '../../store/AuthContext';
 
 export function DeletedExamsPage() {
   const { t, i18n } = useTranslation();
+  const queryClient = useQueryClient();
   const { user } = useAuth();
   const isAdminOrRoot = user?.role === 'ADMIN' || user?.role === 'ROOT';
 
@@ -100,6 +102,10 @@ export function DeletedExamsPage() {
         summary,
       });
       setDeleteTarget(null);
+      void queryClient.invalidateQueries({ queryKey: ['exams'] });
+      void queryClient.invalidateQueries({ queryKey: ['available-exams'] });
+      void queryClient.invalidateQueries({ queryKey: ['questions'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
       await loadDeletedExams();
     } catch (err: unknown) {
       const message =

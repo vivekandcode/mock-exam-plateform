@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LanguageSelector } from '../components/LanguageSelector';
+import { Logo } from '../components/ui/Logo';
 import { useAuth } from '../store/AuthContext';
 
 export function MainLayout() {
@@ -22,8 +23,12 @@ export function MainLayout() {
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
-          <Link to="/" className="text-xl font-bold tracking-tight text-indigo-600">
-            {t('common.appName')}
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2.5 text-xl font-bold tracking-tight text-indigo-600"
+          >
+            <Logo variant="black" className="h-7 w-auto" />
+            <span>{t('common.appName')}</span>
           </Link>
           <nav className="flex items-center gap-4 text-sm font-medium text-slate-600">
             <LanguageSelector id="navbar-language-selector" />

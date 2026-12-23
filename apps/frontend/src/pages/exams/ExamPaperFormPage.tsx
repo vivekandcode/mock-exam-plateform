@@ -9,18 +9,28 @@ import { QuestionFormModal } from '../../components/QuestionFormModal';
 import { SelectQuestionsModal } from '../../components/SelectQuestionsModal';
 import { ExcelImportModal } from '../../components/ExcelImportModal';
 import { Pagination } from '../../components/Pagination';
+import { Button } from '../../components/ui/Button';
+import { Icon } from '../../components/ui/Icon';
+import { Select } from '../../components/ui/Select';
 import { useAuth } from '../../store/AuthContext';
 
-export function ExamPaperFormPage() {
+interface ExamPaperFormPageProps {
+  mode?: 'create' | 'edit' | 'view';
+}
+
+export function ExamPaperFormPage({ mode }: ExamPaperFormPageProps) {
   const { id } = useParams<{ id: string }>();
   const isEditing = Boolean(id);
+  const isViewMode = mode === 'view' && isEditing;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { t, i18n } = useTranslation();
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
 
   const canCreateQuestion = hasPermission('questions:create');
   const canImport = hasPermission('imports:execute');
+  const canUpdateGlobal = hasPermission('exams:update');
+  const canUpdateOwn = hasPermission('exams:update_own');
   const canPublishGlobally = isEditing
     ? hasPermission('exams:update')
     : hasPermission('exams:create');
@@ -51,6 +61,20 @@ export function ExamPaperFormPage() {
   const [editingQuestion, setEditingQuestion] = useState<QuestionDto | null>(null);
   const [questionsPage, setQuestionsPage] = useState(1);
   const [questionsLimit, setQuestionsLimit] = useState(10);
+  const [showAnswers, setShowAnswers] = useState(false);
+  const [revealedAnswerIds, setRevealedAnswerIds] = useState<Set<string>>(() => new Set());
+
+  const toggleQuestionAnswer = (questionId: string) => {
+    setRevealedAnswerIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(questionId)) {
+        next.delete(questionId);
+      } else {
+        next.add(questionId);
+      }
+      return next;
+    });
+  };
 
   const { data: exam, isLoading } = useQuery({
     queryKey: ['exam', id],
@@ -126,12 +150,22 @@ export function ExamPaperFormPage() {
 
       if (isEditing && id) {
         await examsService.updateExam(id, payload);
-        await queryClient.invalidateQueries({ queryKey: ['exam', id] });
-        await queryClient.invalidateQueries({ queryKey: ['exams'] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['exam', id] }),
+          queryClient.invalidateQueries({ queryKey: ['exams'] }),
+          queryClient.invalidateQueries({ queryKey: ['available-exams'] }),
+          queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] }),
+          queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        ]);
         setSuccess('Exam paper saved successfully.');
       } else {
         const created = await examsService.createExam(payload);
-        await queryClient.invalidateQueries({ queryKey: ['exams'] });
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ['exams'] }),
+          queryClient.invalidateQueries({ queryKey: ['available-exams'] }),
+          queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] }),
+          queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+        ]);
         navigate(`/exams/${created.id}/edit`, { replace: true });
       }
     } catch (err) {
@@ -153,15 +187,23 @@ export function ExamPaperFormPage() {
     await examsService.assignQuestions(id, {
       questions: questionIds.map((questionId) => ({ questionId })),
     });
-    await queryClient.invalidateQueries({ queryKey: ['exam', id] });
-    await queryClient.invalidateQueries({ queryKey: ['exam-questions', id] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['exam', id] }),
+      queryClient.invalidateQueries({ queryKey: ['exam-questions', id] }),
+      queryClient.invalidateQueries({ queryKey: ['exams'] }),
+      queryClient.invalidateQueries({ queryKey: ['available-exams'] }),
+    ]);
   };
 
   const handleRemoveQuestion = async (questionId: string) => {
     if (!id) return;
     await examsService.removeQuestion(id, questionId);
-    await queryClient.invalidateQueries({ queryKey: ['exam', id] });
-    await queryClient.invalidateQueries({ queryKey: ['exam-questions', id] });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['exam', id] }),
+      queryClient.invalidateQueries({ queryKey: ['exam-questions', id] }),
+      queryClient.invalidateQueries({ queryKey: ['exams'] }),
+      queryClient.invalidateQueries({ queryKey: ['available-exams'] }),
+    ]);
   };
 
   const lang = i18n.resolvedLanguage === 'gu' ? 'gu' : 'en';
@@ -173,6 +215,9 @@ export function ExamPaperFormPage() {
     return <p className="text-sm text-slate-500">{t('common.loading')}</p>;
   }
 
+  const isOwner = Boolean(user && exam?.createdBy && exam.createdBy === user.id);
+  const canEditCurrentExam = canUpdateGlobal || (canUpdateOwn && isOwner);
+
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -181,11 +226,166 @@ export function ExamPaperFormPage() {
             ← {t('common.back')}
           </Link>
           <h1 className="mt-1 text-2xl font-bold text-slate-900">
-            {isEditing ? t('exams.editExam') : t('exams.createNew')}
+            {isViewMode
+              ? t('exams.viewExam')
+              : isEditing
+                ? t('exams.editExam')
+                : t('exams.createNew')}
           </h1>
         </div>
+        {isViewMode && canEditCurrentExam && id ? (
+          <Link
+            to={`/exams/${id}/edit`}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            <Icon name="edit" size={14} />
+            {t('common.edit')}
+          </Link>
+        ) : null}
       </div>
 
+      {isViewMode ? (
+        <div className="space-y-6">
+          {/* Card 1: Exam Overview & Marking Scheme */}
+          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <p className="font-mono text-xs text-slate-500">{slug}</p>
+                <h2 className="mt-1 text-lg font-bold text-slate-900">
+                  {titleEn || titleGu || slug}
+                </h2>
+              </div>
+              <span
+                className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                  status === 'PUBLISHED'
+                    ? 'bg-emerald-50 text-emerald-700'
+                    : status === 'SELF_PUBLISHED'
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : status === 'ARCHIVED'
+                        ? 'bg-slate-100 text-slate-600'
+                        : 'bg-amber-50 text-amber-700'
+                }`}
+              >
+                {t(`exams.status_${status}`)}
+              </span>
+            </div>
+
+            <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                  {t('exams.duration')}
+                </dt>
+                <dd className="mt-1 text-base font-bold text-slate-900">{durationMinutes} min</dd>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                  {t('exams.totalMarks')}
+                </dt>
+                <dd className="mt-1 text-base font-bold text-slate-900">{totalMarks}</dd>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                  {t('exams.passingMarks')}
+                </dt>
+                <dd className="mt-1 text-base font-bold text-slate-900">{passingMarks}</dd>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                  {t('exams.marksPerQuestion')}
+                </dt>
+                <dd className="mt-1 text-base font-bold text-slate-900">+{marksPerQuestion}</dd>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                  {t('exams.negativeMarksPerQuestion')}
+                </dt>
+                <dd className="mt-1 text-base font-bold text-slate-900">
+                  {negativeMarking && Number(negativeMarks) > 0 ? `-${negativeMarks}` : '0'}
+                </dd>
+              </div>
+              <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
+                <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+                  {t('exams.questions')}
+                </dt>
+                <dd className="mt-1 text-base font-bold text-slate-900">{totalAssignedCount}</dd>
+              </div>
+            </dl>
+          </div>
+
+          {/* Card 2: Bilingual Exam Details */}
+          {descriptionEn || instructionsEn || descriptionGu || instructionsGu ? (
+            <div
+              className={`grid grid-cols-1 gap-6 ${
+                (descriptionEn || instructionsEn) && (descriptionGu || instructionsGu)
+                  ? 'md:grid-cols-2'
+                  : ''
+              }`}
+            >
+              {descriptionEn || instructionsEn ? (
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+                  <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                    English
+                  </span>
+                  {titleEn ? (
+                    <h3 className="text-base font-bold text-slate-900">{titleEn}</h3>
+                  ) : null}
+                  {descriptionEn ? (
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        {t('examSession.description')}
+                      </div>
+                      <p className="mt-1 whitespace-pre-line text-sm text-slate-700">
+                        {descriptionEn}
+                      </p>
+                    </div>
+                  ) : null}
+                  {instructionsEn ? (
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        {t('examSession.instructions')}
+                      </div>
+                      <p className="mt-1 whitespace-pre-line text-sm text-slate-700">
+                        {instructionsEn}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {descriptionGu || instructionsGu ? (
+                <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+                  <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-600">
+                    ગુજરાતી
+                  </span>
+                  {titleGu ? (
+                    <h3 className="text-base font-bold text-slate-900">{titleGu}</h3>
+                  ) : null}
+                  {descriptionGu ? (
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        {t('examSession.description')}
+                      </div>
+                      <p className="mt-1 whitespace-pre-line text-sm text-slate-700">
+                        {descriptionGu}
+                      </p>
+                    </div>
+                  ) : null}
+                  {instructionsGu ? (
+                    <div>
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                        {t('examSession.instructions')}
+                      </div>
+                      <p className="mt-1 whitespace-pre-line text-sm text-slate-700">
+                        {instructionsGu}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : (
       <form
         onSubmit={handleSubmit}
         className="space-y-6 rounded-xl border border-slate-200 bg-white p-6 shadow-xs"
@@ -200,6 +400,8 @@ export function ExamPaperFormPage() {
             {success}
           </div>
         )}
+
+        <div className="space-y-6">
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="lg:col-span-2">
@@ -263,21 +465,21 @@ export function ExamPaperFormPage() {
         </div>
 
         <div className="flex flex-wrap items-end gap-6">
-          <div>
-            <label className="block text-xs font-medium text-slate-700">{t('exams.status')}</label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value as ExamStatus)}
-              className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-            >
-              <option value="DRAFT">DRAFT</option>
-              <option value="SELF_PUBLISHED">SELF_PUBLISHED</option>
-              {(canPublishGlobally || status === 'PUBLISHED') && (
-                <option value="PUBLISHED">PUBLISHED</option>
-              )}
-              <option value="ARCHIVED">ARCHIVED</option>
-            </select>
-          </div>
+          <Select
+            label={t('exams.status')}
+            value={status}
+            disabled={isViewMode}
+            onChange={(e) => setStatus(e.target.value as ExamStatus)}
+            wrapperClassName="w-48"
+            options={[
+              { value: 'DRAFT', label: t('exams.status_DRAFT') },
+              { value: 'SELF_PUBLISHED', label: t('exams.status_SELF_PUBLISHED') },
+              ...(canPublishGlobally || status === 'PUBLISHED'
+                ? [{ value: 'PUBLISHED', label: t('exams.status_PUBLISHED') }]
+                : []),
+              { value: 'ARCHIVED', label: t('exams.status_ARCHIVED') },
+            ]}
+          />
 
           <div className="w-40">
             <label className="block text-xs font-medium text-slate-700">
@@ -404,6 +606,8 @@ export function ExamPaperFormPage() {
           </div>
         </div>
 
+        </div>
+
         <div className="flex justify-end border-t border-slate-200 pt-4">
           <button
             type="submit"
@@ -414,15 +618,49 @@ export function ExamPaperFormPage() {
           </button>
         </div>
       </form>
+      )}
 
       {/* Questions Assignment Section */}
       <div className="rounded-xl border border-slate-200 bg-white shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 p-6 pb-4">
-          <h2 className="text-lg font-bold text-slate-900">
-            {t('exams.assignedQuestions')} ({totalAssignedCount})
-          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-lg font-bold text-slate-900">
+              {t('exams.assignedQuestions')} ({totalAssignedCount})
+            </h2>
 
-          {isEditing && (
+            {isEditing ? (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showAnswers}
+                onClick={() => {
+                  setShowAnswers((prev) => {
+                    const next = !prev;
+                    if (!next) {
+                      setRevealedAnswerIds(new Set());
+                    }
+                    return next;
+                  });
+                }}
+                className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              >
+                <span
+                  className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                    showAnswers ? 'bg-emerald-600' : 'bg-slate-300'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${
+                      showAnswers ? 'translate-x-3.5' : 'translate-x-0.5'
+                    }`}
+                  />
+                </span>
+                <span>{t('exams.showAllAnswers')}</span>
+              </button>
+            ) : null}
+          </div>
+
+          {isEditing && !isViewMode ? (
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
@@ -461,7 +699,7 @@ export function ExamPaperFormPage() {
                 </>
               )}
             </div>
-          )}
+          ) : null}
         </div>
 
         {!isEditing ? (
@@ -478,20 +716,73 @@ export function ExamPaperFormPage() {
                 item.question.translations[0];
               const qText = qTr?.questionText ?? '';
               const qImage = qTr?.imageUrl ?? item.question.imageUrl ?? null;
+              const isAnswerVisible = showAnswers || revealedAnswerIds.has(item.questionId);
               return (
                 <div
                   key={item.questionId}
-                  className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-slate-200 p-4"
+                  className="rounded-lg border border-slate-200 p-4"
                 >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                       <span className="font-semibold text-slate-700">#{item.displayOrder}</span>
                       <span>{item.question.difficulty}</span>
                       {item.question.subject && <span>• {item.question.subject}</span>}
                       <span>• {marksPerQuestion} marks</span>
                     </div>
+
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={isAnswerVisible}
+                        onClick={() => toggleQuestionAnswer(item.questionId)}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium leading-none text-slate-700 transition-colors hover:bg-slate-50"
+                      >
+                        <span
+                          className={`relative inline-flex h-3.5 w-6 shrink-0 items-center rounded-full transition-colors ${
+                            isAnswerVisible ? 'bg-emerald-600' : 'bg-slate-300'
+                          }`}
+                        >
+                          <span
+                            className={`inline-block h-2.5 w-2.5 transform rounded-full bg-white transition-transform ${
+                              isAnswerVisible ? 'translate-x-3' : 'translate-x-0.5'
+                            }`}
+                          />
+                        </span>
+                        <span>{t('exams.showAnswer')}</span>
+                      </button>
+
+                      {!isViewMode ? (
+                        <>
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            aria-label={t('common.edit')}
+                            title={t('common.edit')}
+                            onClick={() => {
+                              setEditingQuestion(item.question);
+                              setShowCreateQuestionModal(true);
+                            }}
+                          >
+                            <Icon name="edit" size={14} />
+                          </Button>
+                          <Button
+                            variant="danger-outline"
+                            size="xs"
+                            aria-label={t('exams.removeQuestion')}
+                            title={t('exams.removeQuestion')}
+                            onClick={() => handleRemoveQuestion(item.questionId)}
+                          >
+                            <Icon name="delete" size={14} />
+                          </Button>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  <div className="mt-2 min-w-0">
                     {qText && qText !== '(Image question)' && (
-                      <p className="mt-1 text-sm font-medium text-slate-900">{qText}</p>
+                      <p className="text-sm font-medium text-slate-900">{qText}</p>
                     )}
                     {qImage && (
                       <img
@@ -507,15 +798,16 @@ export function ExamPaperFormPage() {
                           opt.translations[0];
                         const optText = optTr?.optionText ?? '';
                         const optImg = optTr?.imageUrl ?? opt.imageUrl ?? null;
+                        const highlightCorrect = isAnswerVisible && opt.isCorrect;
                         return (
                           <li
                             key={opt.id}
-                            className={`space-y-1 ${opt.isCorrect ? 'font-semibold text-emerald-700' : ''}`}
+                            className={`space-y-1 ${highlightCorrect ? 'font-semibold text-emerald-700' : ''}`}
                           >
                             <div>
                               {['A', 'B', 'C', 'D'][idx]}.{' '}
                               {optText !== '(Image option)' ? optText : ''}{' '}
-                              {opt.isCorrect ? `(${t('questions.correct')})` : ''}
+                              {highlightCorrect ? `(${t('questions.correct')})` : ''}
                             </div>
                             {optImg && (
                               <img
@@ -528,26 +820,6 @@ export function ExamPaperFormPage() {
                         );
                       })}
                     </ul>
-                  </div>
-
-                  <div className="flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingQuestion(item.question);
-                        setShowCreateQuestionModal(true);
-                      }}
-                      className="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
-                    >
-                      {t('common.edit')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveQuestion(item.questionId)}
-                      className="rounded-md border border-red-200 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
-                    >
-                      {t('exams.removeQuestion')}
-                    </button>
                   </div>
                 </div>
               );
@@ -582,6 +854,9 @@ export function ExamPaperFormPage() {
           void queryClient.invalidateQueries({ queryKey: ['exam', id] });
           void queryClient.invalidateQueries({ queryKey: ['exam-questions', id] });
           void queryClient.invalidateQueries({ queryKey: ['questions'] });
+          void queryClient.invalidateQueries({ queryKey: ['exams'] });
+          void queryClient.invalidateQueries({ queryKey: ['available-exams'] });
+          void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
         }}
       />
 
@@ -593,6 +868,9 @@ export function ExamPaperFormPage() {
           void queryClient.invalidateQueries({ queryKey: ['exam', id] });
           void queryClient.invalidateQueries({ queryKey: ['exam-questions', id] });
           void queryClient.invalidateQueries({ queryKey: ['questions'] });
+          void queryClient.invalidateQueries({ queryKey: ['exams'] });
+          void queryClient.invalidateQueries({ queryKey: ['available-exams'] });
+          void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
         }}
       />
     </div>
