@@ -73,6 +73,15 @@ export function LoginPage() {
           {...register('password')}
         />
 
+        <div className="flex justify-end">
+          <Link
+            to="/forgot-password"
+            className="text-sm font-medium text-indigo-600 hover:text-indigo-700"
+          >
+            {t('authentication.forgotPassword')}
+          </Link>
+        </div>
+
         <Button type="submit" size="lg" fullWidth isLoading={isSubmitting}>
           {isSubmitting ? t('common.loading') : t('authentication.signIn')}
         </Button>

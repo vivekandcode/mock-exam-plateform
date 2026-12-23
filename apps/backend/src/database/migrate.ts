@@ -18,6 +18,7 @@ import * as addExamMarkingFields from './migrations/20261221000015-add-exam-mark
 import * as addSelfPublishedAndOwnExamPermissions from './migrations/20261221000016-add-self-published-and-own-exam-permissions.js';
 import * as createNoticesAndNotifications from './migrations/20261221000017-create-notices-and-notifications.js';
 import * as createFeedbackReports from './migrations/20261221000018-create-feedback-reports.js';
+import * as createPasswordResetOtps from './migrations/20261223000019-create-password-reset-otps.js';
 
 interface Migration {
   name: string;
@@ -52,6 +53,10 @@ const migrations: Migration[] = [
   {
     name: '20261221000018-create-feedback-reports',
     ...createFeedbackReports,
+  },
+  {
+    name: '20261223000019-create-password-reset-otps',
+    ...createPasswordResetOtps,
   },
 ];
 

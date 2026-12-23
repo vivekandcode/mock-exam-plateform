@@ -20,6 +20,7 @@ import {
   type FeedbackReportType,
   type FeedbackReportStatus,
 } from './feedbackReport.model.js';
+import { initPasswordResetOtpModel, PasswordResetOtp } from './passwordResetOtp.model.js';
 import { initPermissionModel, Permission } from './permission.model.js';
 import { initQuestionModel, Question, type DifficultyLevel } from './question.model.js';
 import { initQuestionOptionModel, QuestionOption } from './questionOption.model.js';
@@ -63,6 +64,9 @@ export function initModels(sequelize: Sequelize): void {
 
   // Feedback Reports (Bugs & Improvements)
   initFeedbackReportModel(sequelize);
+
+  // Password Reset OTPs
+  initPasswordResetOtpModel(sequelize);
 
   // Role <-> User (1:N)
   Role.hasMany(User, { foreignKey: 'role_id', as: 'users', onDelete: 'RESTRICT' });
@@ -198,6 +202,14 @@ export function initModels(sequelize: Sequelize): void {
   FeedbackReport.belongsTo(User, { foreignKey: 'user_id', as: 'reporter' });
   FeedbackReport.belongsTo(User, { foreignKey: 'responded_by', as: 'responder' });
 
+  // Password Reset OTPs
+  User.hasMany(PasswordResetOtp, {
+    foreignKey: 'user_id',
+    as: 'passwordResetOtps',
+    onDelete: 'CASCADE',
+  });
+  PasswordResetOtp.belongsTo(User, { foreignKey: 'user_id', as: 'user' });
+
   initialized = true;
 }
 
@@ -219,6 +231,7 @@ export {
   Notice,
   Notification,
   FeedbackReport,
+  PasswordResetOtp,
 };
 export type {
   SupportedLanguage,
