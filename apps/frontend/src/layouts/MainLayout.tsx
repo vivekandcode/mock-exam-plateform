@@ -22,13 +22,13 @@ export function MainLayout() {
   return (
     <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
+        <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-4 px-4 py-4">
           <Link
             to="/"
-            className="inline-flex items-center gap-2.5 text-xl font-bold tracking-tight text-indigo-600"
+            aria-label={t('common.appName')}
+            className="inline-flex items-center"
           >
             <Logo variant="black" className="h-7 w-auto" />
-            <span>{t('common.appName')}</span>
           </Link>
           <nav className="flex items-center gap-4 text-sm font-medium text-slate-600">
             <LanguageSelector id="navbar-language-selector" />
@@ -48,7 +48,7 @@ export function MainLayout() {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="inline-flex h-[38px] items-center justify-center rounded-lg border border-slate-300 px-3 text-slate-700 leading-none hover:bg-slate-50 transition-colors"
                 >
                   {t('navigation.logout')}
                 </button>
@@ -70,7 +70,7 @@ export function MainLayout() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
+      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-8">
         <Outlet />
       </main>
 
