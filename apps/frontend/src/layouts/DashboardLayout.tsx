@@ -282,7 +282,7 @@ export function DashboardLayout() {
             <button
               type="button"
               onClick={handleLogout}
-              className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50"
+              className="inline-flex h-[38px] items-center justify-center rounded-lg border border-slate-300 px-3 text-sm font-medium leading-none text-slate-700 transition-colors hover:bg-slate-50"
             >
               {t('navigation.logout')}
             </button>

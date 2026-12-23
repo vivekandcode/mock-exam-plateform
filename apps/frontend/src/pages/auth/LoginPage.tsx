@@ -44,7 +44,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
+    <>
       <h1 className="text-2xl font-bold text-slate-900">{t('authentication.loginTitle')}</h1>
       <p className="mt-1 text-sm text-slate-600">{t('authentication.loginSubtitle')}</p>
 
@@ -73,6 +73,15 @@ export function LoginPage() {
           {...register('password')}
         />
 
+        <div className="flex justify-end">
+          <Link
+            to="/forgot-password"
+            className="text-sm font-medium text-indigo-600 hover:text-indigo-700"
+          >
+            {t('authentication.forgotPassword')}
+          </Link>
+        </div>
+
         <Button type="submit" size="lg" fullWidth isLoading={isSubmitting}>
           {isSubmitting ? t('common.loading') : t('authentication.signIn')}
         </Button>
@@ -84,6 +93,6 @@ export function LoginPage() {
           {t('authentication.createAccount')}
         </Link>
       </p>
-    </div>
+    </>
   );
 }

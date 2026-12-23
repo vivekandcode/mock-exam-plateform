@@ -1,5 +1,12 @@
 import type { NextFunction, Request, Response } from 'express';
-import { loginSchema, refreshTokenSchema, registerSchema } from '@mock-exam/validations';
+import {
+  forgotPasswordSchema,
+  loginSchema,
+  refreshTokenSchema,
+  registerSchema,
+  resetPasswordSchema,
+  verifyResetOtpSchema,
+} from '@mock-exam/validations';
 import { authService } from './auth.service.js';
 
 export class AuthController {
@@ -93,6 +100,93 @@ export class AuthController {
         status: 'success',
         message: 'Current user fetched',
         data: { user },
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public forgotPassword = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const parsed = forgotPasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          status: 'error',
+          message: parsed.error.issues[0]?.message ?? 'Please enter a valid email address',
+          errors: parsed.error.flatten().fieldErrors,
+          timestamp: new Date().toISOString(),
+        });
+        return;
+      }
+
+      const data = await authService.forgotPassword(parsed.data);
+      res.status(200).json({
+        status: 'success',
+        message: data.message,
+        data,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public verifyResetOtp = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const parsed = verifyResetOtpSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          status: 'error',
+          message: parsed.error.issues[0]?.message ?? 'Invalid OTP',
+          errors: parsed.error.flatten().fieldErrors,
+          timestamp: new Date().toISOString(),
+        });
+        return;
+      }
+
+      const data = await authService.verifyResetOtp(parsed.data);
+      res.status(200).json({
+        status: 'success',
+        message: 'OTP verified successfully',
+        data,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  public resetPassword = async (
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const parsed = resetPasswordSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          status: 'error',
+          message: parsed.error.issues[0]?.message ?? 'Invalid password reset data',
+          errors: parsed.error.flatten().fieldErrors,
+          timestamp: new Date().toISOString(),
+        });
+        return;
+      }
+
+      const data = await authService.resetPassword(parsed.data);
+      res.status(200).json({
+        status: 'success',
+        message: data.message,
+        data,
         timestamp: new Date().toISOString(),
       });
     } catch (error) {

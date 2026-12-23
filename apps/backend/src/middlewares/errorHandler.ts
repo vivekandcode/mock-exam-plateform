@@ -4,18 +4,29 @@ export interface AppError extends Error {
   statusCode?: number;
 }
 
+const GENERIC_ERROR_MESSAGE = 'Something went wrong. Please try again.';
+
+function isDatabaseError(err: Error): boolean {
+  return Boolean(err.name && err.name.startsWith('Sequelize'));
+}
+
 export function errorHandler(
   err: AppError,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ): void {
-  const statusCode = err.statusCode ?? 500;
-  const message = err.message || 'Internal Server Error';
+  const isDbError = isDatabaseError(err);
+  const statusCode = isDbError ? 500 : (err.statusCode ?? 500);
 
-  if (statusCode >= 500) {
-    console.error(`[Error ${statusCode}] ${_req.method} ${_req.originalUrl}:`, err);
+  if (statusCode >= 500 || isDbError) {
+    console.error(`[Error ${statusCode}] ${req.method} ${req.originalUrl}:`, err);
   }
+
+  const message =
+    isDbError || statusCode >= 500
+      ? GENERIC_ERROR_MESSAGE
+      : err.message || GENERIC_ERROR_MESSAGE;
 
   res.status(statusCode).json({
     status: 'error',

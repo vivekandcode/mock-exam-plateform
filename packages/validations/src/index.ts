@@ -44,6 +44,40 @@ export const refreshTokenSchema = z.object({
 
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 
+// Forgot / Reset Password (OTP)
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Please enter a valid email address').max(255),
+});
+
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+export const verifyResetOtpSchema = z.object({
+  email: z.string().trim().email('Please enter a valid email address').max(255),
+  otp: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'OTP must be a 6-digit code'),
+});
+
+export type VerifyResetOtpInput = z.infer<typeof verifyResetOtpSchema>;
+
+export const resetPasswordSchema = z
+  .object({
+    email: z.string().trim().email('Please enter a valid email address').max(255),
+    otp: z
+      .string()
+      .trim()
+      .regex(/^\d{6}$/, 'OTP must be a 6-digit code'),
+    password: z.string().min(8, 'Password must be at least 8 characters').max(100),
+    confirmPassword: z.string().min(1, 'Please confirm your password'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  });
+
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
 // Roles & Permissions
 export const updateRolePermissionsSchema = z.object({
   permissionIds: z.array(z.string().uuid()),
