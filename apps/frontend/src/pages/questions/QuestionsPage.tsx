@@ -57,6 +57,7 @@ export function QuestionsPage() {
     mutationFn: (id: string) => questionsService.deleteQuestion(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['questions'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
     },
   });
 
@@ -253,6 +254,7 @@ export function QuestionsPage() {
             initialQuestion={editingQuestion}
             onSaved={() => {
               void queryClient.invalidateQueries({ queryKey: ['questions'] });
+              void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
             }}
           />
         </Suspense>
@@ -265,6 +267,7 @@ export function QuestionsPage() {
             onClose={() => setShowImportModal(false)}
             onImported={() => {
               void queryClient.invalidateQueries({ queryKey: ['questions'] });
+              void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
             }}
           />
         </Suspense>

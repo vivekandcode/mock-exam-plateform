@@ -285,9 +285,31 @@ export class AttemptsService {
 
   public async listAvailableExams(
     userId: string,
-    filters: { search?: string; page?: number; limit?: number }
+    filters: {
+      search?: string;
+      publishedFrom?: string;
+      publishedTo?: string;
+      page?: number;
+      limit?: number;
+    }
   ): Promise<PaginatedResponse<AvailableExamDto>> {
     const { page, limit, offset } = normalizePagination(filters.page, filters.limit);
+
+    const publishedAtFilter: Record<symbol, Date> = {};
+    if (filters.publishedFrom) {
+      const fromDate = new Date(`${filters.publishedFrom}T00:00:00.000Z`);
+      if (!Number.isNaN(fromDate.getTime())) {
+        publishedAtFilter[Op.gte] = fromDate;
+      }
+    }
+    if (filters.publishedTo) {
+      const toDate = new Date(`${filters.publishedTo}T23:59:59.999Z`);
+      if (!Number.isNaN(toDate.getTime())) {
+        publishedAtFilter[Op.lte] = toDate;
+      }
+    }
+    const hasPublishedFilter =
+      Reflect.ownKeys(publishedAtFilter).length > 0;
 
     const exams = await ExamPaper.findAll({
       where: {
@@ -295,6 +317,7 @@ export class AttemptsService {
           { status: 'PUBLISHED' },
           { status: 'SELF_PUBLISHED', createdBy: userId },
         ],
+        ...(hasPublishedFilter ? { publishedAt: publishedAtFilter } : {}),
       },
       include: [{ model: ExamPaperTranslation, as: 'translations' }],
       order: [['published_at', 'DESC'], ['created_at', 'DESC']],

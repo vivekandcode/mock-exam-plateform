@@ -3,6 +3,8 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { useTranslation } from 'react-i18next';
 import { LanguageSelector } from '../components/LanguageSelector';
 import { NotificationBell } from '../components/NotificationBell';
+import { Icon } from '../components/ui/Icon';
+import { Logo } from '../components/ui/Logo';
 import { useAuth } from '../store/AuthContext';
 
 interface NavItem {
@@ -148,22 +150,27 @@ export function DashboardLayout() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform lg:static lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-30 flex w-64 flex-col border-r border-slate-200 bg-white transition-transform lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
       >
-        <div className="flex h-16 items-center justify-between border-b border-slate-200 px-5">
-          <Link to="/" className="text-lg font-bold tracking-tight text-indigo-600">
-            {t('common.appName')}
-          </Link>
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            className="rounded-md p-1 text-slate-500 hover:bg-slate-100 lg:hidden"
-            aria-label={t('common.cancel')}
+        <div className="relative flex h-16 items-center border-b border-slate-200 px-4">
+          <Link
+            to="/"
+            className="inline-flex min-w-0 items-center gap-2 text-base font-bold tracking-tight text-indigo-600"
           >
-            ✕
-          </button>
+            <Logo variant="black" className="h-5 w-auto shrink-0" />
+            <span className="truncate translate-y-[1px] text-base leading-none">{t('common.appName')}</span>
+          </Link>
+          {sidebarOpen ? (
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              className="absolute -right-3.5 top-1/2 z-40 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 shadow-sm transition-colors hover:bg-slate-50 hover:text-slate-900 lg:hidden"
+              aria-label={t('common.cancel')}
+            >
+              <Icon name="chevronLeft" size={14} />
+            </button>
+          ) : null}
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto p-3">
@@ -180,17 +187,15 @@ export function DashboardLayout() {
                     type="button"
                     onClick={() => toggleGroup(item.to)}
                     aria-expanded={isExpanded}
-                    className={`flex w-full items-center justify-between rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                      isGroupActive
+                    className={`flex w-full items-center justify-between rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${isGroupActive
                         ? 'bg-indigo-50/70 text-indigo-700'
                         : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                    }`}
+                      }`}
                   >
                     <span>{item.label}</span>
                     <svg
-                      className={`h-4 w-4 shrink-0 transition-transform ${
-                        isExpanded ? 'rotate-180' : ''
-                      }`}
+                      className={`h-4 w-4 shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''
+                        }`}
                       viewBox="0 0 20 20"
                       fill="currentColor"
                       aria-hidden="true"
@@ -211,10 +216,9 @@ export function DashboardLayout() {
                           to={child.to}
                           onClick={() => setSidebarOpen(false)}
                           className={({ isActive }) =>
-                            `block rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${
-                              isActive
-                                ? 'bg-indigo-50 text-indigo-700'
-                                : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                            `block rounded-lg px-3.5 py-2 text-sm font-medium transition-colors ${isActive
+                              ? 'bg-indigo-50 text-indigo-700'
+                              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                             }`
                           }
                         >
@@ -233,10 +237,9 @@ export function DashboardLayout() {
                 to={item.to}
                 onClick={() => setSidebarOpen(false)}
                 className={({ isActive }) =>
-                  `block rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-indigo-50 text-indigo-700'
-                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                  `block rounded-lg px-3.5 py-2.5 text-sm font-medium transition-colors ${isActive
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                   }`
                 }
               >
@@ -259,14 +262,19 @@ export function DashboardLayout() {
       {/* Main Content */}
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-between gap-4 border-b border-slate-200 bg-white px-4 lg:px-8">
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(true)}
-            className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-700 hover:bg-slate-50 lg:hidden"
-            aria-label="Open menu"
-          >
-            ☰
-          </button>
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+              aria-label="Open menu"
+            >
+              ☰
+            </button>
+            <Link to="/" aria-label={t('common.appName')} className="inline-flex items-center">
+              <Logo variant="black" className="h-5 w-auto shrink-0" />
+            </Link>
+          </div>
           <div className="flex-1" />
           <div className="flex items-center gap-3">
             <NotificationBell />
@@ -281,7 +289,7 @@ export function DashboardLayout() {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 p-4 lg:p-8">
+        <main className="mx-auto w-full max-w-[1800px] flex-1 p-4 lg:p-6">
           <Outlet />
         </main>
       </div>

@@ -45,6 +45,8 @@ export function ExamPapersPage() {
     mutationFn: (id: string) => examsService.deleteExam(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['exams'] });
+      void queryClient.invalidateQueries({ queryKey: ['available-exams'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
     },
   });
 
@@ -91,11 +93,11 @@ export function ExamPapersPage() {
           }}
           className="w-auto"
           options={[
-            { value: '', label: 'All statuses' },
-            { value: 'DRAFT', label: 'DRAFT' },
-            { value: 'SELF_PUBLISHED', label: 'SELF_PUBLISHED' },
-            { value: 'PUBLISHED', label: 'PUBLISHED' },
-            { value: 'ARCHIVED', label: 'ARCHIVED' },
+            { value: '', label: t('exams.allStatuses') },
+            { value: 'DRAFT', label: t('exams.status_DRAFT') },
+            { value: 'SELF_PUBLISHED', label: t('exams.status_SELF_PUBLISHED') },
+            { value: 'PUBLISHED', label: t('exams.status_PUBLISHED') },
+            { value: 'ARCHIVED', label: t('exams.status_ARCHIVED') },
           ]}
         />
       </div>
@@ -146,7 +148,7 @@ export function ExamPapersPage() {
                                   : 'bg-amber-50 text-amber-700'
                           }`}
                         >
-                          {exam.status}
+                          {t(`exams.status_${exam.status}`)}
                         </span>
                       </td>
                       <td className="px-4 py-3 text-slate-600">{exam.durationMinutes} min</td>
@@ -154,6 +156,14 @@ export function ExamPapersPage() {
                       <td className="px-4 py-3 text-slate-600">{exam.questionCount ?? 0}</td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
+                          <Link
+                            to={`/exams/${exam.id}/view`}
+                            aria-label={t('users.view')}
+                            title={t('users.view')}
+                            className="inline-flex items-center justify-center rounded-md border border-slate-300 bg-white p-1.5 text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900"
+                          >
+                            <Icon name="view" size={14} />
+                          </Link>
                           {canUpdateExam ? (
                             <Link
                               to={`/exams/${exam.id}/edit`}

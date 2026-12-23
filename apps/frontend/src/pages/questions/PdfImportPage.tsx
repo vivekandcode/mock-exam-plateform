@@ -485,9 +485,12 @@ export function PdfImportPage() {
       );
 
       void queryClient.invalidateQueries({ queryKey: ['questions'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
       if (examPaperId) {
         void queryClient.invalidateQueries({ queryKey: ['exam', examPaperId] });
         void queryClient.invalidateQueries({ queryKey: ['exam-questions', examPaperId] });
+        void queryClient.invalidateQueries({ queryKey: ['exams'] });
+        void queryClient.invalidateQueries({ queryKey: ['available-exams'] });
       }
 
       // Remove only the imported questions; keep unselected ones in the list

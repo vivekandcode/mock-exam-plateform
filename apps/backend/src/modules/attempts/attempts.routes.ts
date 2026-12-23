@@ -12,6 +12,10 @@ attemptsRouter.get('/available-exams', requirePermission('exams:read'), async (r
   try {
     const result = await attemptsService.listAvailableExams(req.user!.id, {
       search: typeof req.query.search === 'string' ? req.query.search : undefined,
+      publishedFrom:
+        typeof req.query.publishedFrom === 'string' ? req.query.publishedFrom : undefined,
+      publishedTo:
+        typeof req.query.publishedTo === 'string' ? req.query.publishedTo : undefined,
       page: req.query.page ? Number(req.query.page) : undefined,
       limit: req.query.limit ? Number(req.query.limit) : undefined,
     });

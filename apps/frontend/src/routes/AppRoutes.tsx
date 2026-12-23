@@ -165,7 +165,8 @@ export function AppRoutes() {
           <Route path="/dashboard" element={<UserDashboardPage />} />
           <Route path="/exams" element={<ExamPapersPage />} />
           <Route path="/exams/new" element={<ExamPaperFormPage />} />
-          <Route path="/exams/:id/edit" element={<ExamPaperFormPage />} />
+          <Route path="/exams/:id/view" element={<ExamPaperFormPage mode="view" />} />
+          <Route path="/exams/:id/edit" element={<ExamPaperFormPage mode="edit" />} />
           <Route path="/questions" element={<QuestionsPage />} />
           <Route path="/questions/import-pdf" element={<PdfImportPage />} />
           <Route path="/users" element={<UsersPage />} />

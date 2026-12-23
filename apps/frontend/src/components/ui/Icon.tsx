@@ -12,11 +12,13 @@ export type IconName =
   | 'check'
   | 'warning'
   | 'chevronDown'
+  | 'chevronLeft'
   | 'menu'
   | 'logout'
   | 'file'
   | 'copy'
-  | 'refresh';
+  | 'refresh'
+  | 'filter';
 
 export interface IconProps extends Omit<SVGProps<SVGSVGElement>, 'name'> {
   name: IconName;
@@ -86,6 +88,7 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
     </>
   ),
   chevronDown: <polyline points="6 9 12 15 18 9" />,
+  chevronLeft: <polyline points="15 18 9 12 15 6" />,
   menu: (
     <>
       <line x1="3" y1="12" x2="21" y2="12" />
@@ -117,6 +120,9 @@ const ICON_PATHS: Record<IconName, ReactNode> = {
       <polyline points="23 4 23 10 17 10" />
       <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
     </>
+  ),
+  filter: (
+    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
   ),
 };
 
